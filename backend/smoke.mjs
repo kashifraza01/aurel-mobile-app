@@ -90,6 +90,8 @@ try {
     401,
   );
   console.log("Profile isolation and code exchange passed");
+  if (process.argv.includes("--closet"))
+    await (await import("./closet-smoke.mjs")).testCloset(token, other);
 } catch (e) {
   console.error(
     e.name,
@@ -100,6 +102,8 @@ try {
 } finally {
   const sql = postgres(DIRECT_URL, { max: 1 });
   for (const id of accounts) {
+    if (process.argv.includes("--closet"))
+      await (await import("./closet-smoke.mjs")).cleanCloset(sql, id);
     await sql`delete from wardrobe_profiles where user_id=${id}`;
     const r = await fetch(AUTH_URL + "/admin/users/" + encodeURIComponent(id), {
       method: "DELETE",

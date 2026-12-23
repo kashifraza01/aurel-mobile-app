@@ -66,7 +66,7 @@ const policies = {
   "Terms of Service":
     "Use your own account and keep your password private. Use AUREL for your personal wardrobe. Only submit information you have permission to share.",
   "Privacy Policy":
-    "AUREL uses CloudHike to sign you in. We save your account ID, name, email and wardrobe preferences in PostgreSQL so you can access them on your devices. Google shares your identity when you use Google sign-in. On mobile, the app keeps a session token in secure device storage until you log out or the session expires.",
+    "CloudHike manages sign-in, account details and wardrobe preferences. Google shares your identity when you use Google sign-in. For AI imports, CloudHike sends your selected photo and generated views to Google Gemini, and cropped images to Cloudflare. Google may use these images to improve its products. We store the resulting product images, manual uploads and item details in your private closet. Mobile sessions use secure device storage.",
 };
 export function Account({ register }: { register: boolean }) {
   const { top, bottom, height, width } = useFrame();

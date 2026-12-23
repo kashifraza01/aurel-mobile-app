@@ -43,6 +43,7 @@ function useProfile() {
   } | null>(null);
   const [choices, setChoices] = useState(initial);
   const [editing, setEditing] = useState(false);
+  const [closetRevision, setClosetRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -119,6 +120,9 @@ function useProfile() {
     setChoices(session?.user.preferences ?? initial);
   }
   return {
+    token: session?.token,
+    closetRevision,
+    refreshCloset: () => setClosetRevision((revision) => revision + 1),
     editing,
     edit: () => setEditing(true),
     choices,

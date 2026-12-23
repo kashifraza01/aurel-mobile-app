@@ -1,6 +1,23 @@
 # AUREL accounts
 
-The Kashify CloudHike project runs Auth, PostgreSQL and the `wardrobe` Node 24 function. The production database already has `001_profiles.sql`. Apply it once to an empty database using the direct connection. Deploy `index.ts` as the function handler with `drizzle-orm@0.45.4` and `postgres@4.3.0`. The function receives its environment from CloudHike.
+## Closet imports
+
+The separate CloudHike function `closet` runs `backend/closet.ts` on Node 24. Deploy with the versions of `postgres`, `drizzle-orm`, `sharp`, `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner` in the lockfile. The production project already has `002_closet.sql` applied. The mobile app reads `EXPO_PUBLIC_CLOSET_URL=https://closet-kashify-26kefh.apps.cloudhike.dev`. All S3 and AI credentials belong on the server.
+
+The function calls Google Gemini 3.5 Flash-Lite and Cloudflare Workers AI FLUX.2 Klein 4B directly. Each outfit requires one inventory request and normally one generation plus one detection per item. Limits and billing follow the provider accounts. Monitor quotas and review how each provider handles user photos.
+
+### Server credentials
+
+Configure `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `GEMINI_API_KEY` as server-only environment variables. Never use an Expo public prefix for credentials. The function uses these variables when all three are present.
+
+For the current deployment, run `node --env-file=.env.local backend/configure-closet.mjs` after changing provider credentials or rotating CloudHike's Auth secret. The script encrypts the three values using AES-256-GCM with a key derived from the project's server-only Auth secret via HKDF and writes the sealed configuration to the private S3 bucket. Use the same project's Auth and S3 credentials. Anyone with both the Auth secret and access to this object can decrypt it. The closet API only issues signed links for item objects.
+
+### Import flow
+
+- The app resizes the chosen photo. The first authenticated `POST /generate` sends it to Gemini for an inventory. For each target the server crops a reference, requests front and side views from Cloudflare and sends the generated sheet to Gemini for detection. The server checks matching views, removes the chroma background and adjusts normalized boxes to include opaque edges. Bright green fabrics and missing details can affect accuracy.
+- The device crops PNGs with Expo ImageManipulator. `POST /items` saves both views together with one import UUID per product. Each successful pair appears in Closet. Retry skips saved products during the same preview. Manual uploads save a single JPEG without AI.
+- `GET /items` returns the signed-in user's products with one-hour signed links. Database rows store private S3 addresses. Remove the associated S3 objects before deleting a profile.
+- Run `node --env-file=.env.local backend/smoke.mjs --closet` on a test project with Node 24. Add `--live-ai` to use provider quota on the generated Classic outfit and test the first detected product against the deployed service. Both tests use Sharp to simulate device cropping and remove their temporary users and uploaded images.
 
 ## Configuration
 
