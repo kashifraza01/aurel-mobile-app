@@ -92,7 +92,7 @@ export default function Onboarding() {
   );
   const { group, title, description } = steps[index];
   const { width, top, bottom, available } = useFrame();
-  const { choices, toggle, save } = usePreferences();
+  const { choices, toggle, save, discard, user, logout } = usePreferences();
   const [error, setError] = useState(false);
   const [saving, setSaving] = useState(false);
   const selected = choices[group];
@@ -118,10 +118,11 @@ export default function Onboarding() {
       });
       return;
     }
+    setError(false);
     setSaving(true);
     try {
       await save(skip ? { ...choices, occasions: [] } : choices);
-      router.replace("/wardrobe");
+      router.dismissTo("/");
     } catch {
       setError(true);
     } finally {
@@ -134,9 +135,16 @@ export default function Onboarding() {
         <View className="flex-row items-center justify-between h-[52px]">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={
+              !index && !user?.preferences ? "Log out" : "Back"
+            }
+            disabled={saving}
             onPress={() =>
-              router.canGoBack() ? router.back() : router.replace("/")
+              index && router.canGoBack()
+                ? router.back()
+                : user?.preferences
+                  ? (discard(), router.dismissTo("/"))
+                  : logout()
             }
             className="w-[48px] h-[48px] justify-center"
           >

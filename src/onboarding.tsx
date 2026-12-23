@@ -1,4 +1,11 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  emailAuth,
+  Expired,
+  keep,
+  profile,
+  restoreToken,
+  type Profile,
+} from "./auth";
 import {
   createContext,
   useContext,
@@ -29,38 +36,57 @@ const initial: Preferences = {
   palette: ["Ivory", "Camel", "Olive"],
   occasions: ["Everyday", "Work", "Travel"],
 };
-const key = "aurel.preferences.v1";
-
-async function readPreferences(): Promise<Preferences | null> {
-  const stored = await AsyncStorage.getItem(key);
-  if (!stored) return null;
-  const parsed = JSON.parse(stored);
-  if (
-    !Object.keys(initial).every(
-      (k) =>
-        Array.isArray(parsed?.[k]) &&
-        parsed[k].every((v: unknown) => typeof v === "string"),
-    )
-  )
-    return null;
-  return parsed;
-}
 function useProfile() {
+  const [session, setSession] = useState<{
+    token: string;
+    user: Profile;
+  } | null>(null);
   const [choices, setChoices] = useState(initial);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
-    readPreferences()
-      .then((saved) => {
-        if (active && saved)
-          setChoices((current) => (current === initial ? saved : current));
-      })
-      .catch(() => {
-        // Keep the initial choices available if storage is temporarily unavailable.
-      });
+    async function boot() {
+      try {
+        const token = await restoreToken();
+        if (!token) return;
+        const user = await profile(token);
+        if (active) {
+          setChoices(user.preferences ?? initial);
+          setSession({ token, user });
+        }
+      } catch (e) {
+        if (e instanceof Expired) await keep(null).catch(() => {});
+        else if (active) setFailed(true);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void boot();
     return () => {
       active = false;
     };
-  }, []);
+  }, [retry]);
+  async function login(token: string) {
+    const user = await profile(token);
+    await keep(token);
+    setChoices(user.preferences ?? initial);
+    setSession({ token, user });
+  }
+  async function logout() {
+    const token = session?.token;
+    setSession(null);
+    setChoices(initial);
+    setFailed(false);
+    if (token) void emailAuth("sign-out", {}, token).catch(() => {});
+    await keep(null).catch(() => setFailed(true));
+  }
+  function reload() {
+    setLoading(true);
+    setFailed(false);
+    setRetry((x) => x + 1);
+  }
   function toggle(group: keyof Preferences, name: string) {
     setChoices((prev) => {
       const values = prev[group];
@@ -72,17 +98,33 @@ function useProfile() {
       };
     });
   }
-  async function save(profile: Preferences) {
-    await AsyncStorage.setItem(key, JSON.stringify(profile));
-    setChoices(profile);
+  async function save(values: Preferences) {
+    if (!session) throw new Expired();
+    try {
+      const user = await profile(session.token, values);
+      setSession((current) =>
+        current?.token === session.token ? { ...current, user } : current,
+      );
+    } catch (e) {
+      if (e instanceof Expired) await logout();
+      throw e;
+    }
   }
-  async function restore() {
-    const saved = await readPreferences();
-    if (!saved) return false;
-    setChoices(saved);
-    return true;
+  function discard() {
+    setChoices(session?.user.preferences ?? initial);
   }
-  return { choices, toggle, save, restore };
+  return {
+    choices,
+    toggle,
+    save,
+    login,
+    logout,
+    user: session?.user,
+    loading,
+    failed,
+    reload,
+    discard,
+  };
 }
 const ProfileContext = createContext<ReturnType<typeof useProfile> | null>(
   null,

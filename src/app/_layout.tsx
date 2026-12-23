@@ -1,7 +1,8 @@
 import "../global.css";
 import { Stack } from "expo-router";
-import { AurelTheme } from "@/design-system";
-import { ProfileProvider } from "@/onboarding";
+import { ActivityIndicator, Text, View } from "react-native";
+import { AurelTheme, Button, colors } from "@/design-system";
+import { ProfileProvider, usePreferences } from "@/onboarding";
 import { StatusBar } from "expo-status-bar";
 
 export default function RootLayout() {
@@ -9,8 +10,42 @@ export default function RootLayout() {
     <AurelTheme>
       <StatusBar style="dark" />
       <ProfileProvider>
-        <Stack screenOptions={{ headerShown: false }} />
+        <Routes />
       </ProfileProvider>
     </AurelTheme>
+  );
+}
+function Routes() {
+  const { loading, failed, reload, logout, user } = usePreferences();
+  if (loading || failed)
+    return (
+      <View className="flex-1 justify-center px-7 gap-4">
+        {loading ? (
+          <ActivityIndicator color={colors.olive} />
+        ) : (
+          <>
+            <Text className="font-body text-center">
+              Couldn’t open your wardrobe. Check your connection.
+            </Text>
+            <Button label="Try again" onPress={reload} />
+            <Button label="Log out" variant="outline" onPress={logout} />
+          </>
+        )}
+      </View>
+    );
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="index" />
+      <Stack.Protected guard={!user}>
+        <Stack.Screen name="login" />
+        <Stack.Screen name="register" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!user}>
+        <Stack.Screen name="onboarding/[step]" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!user?.preferences}>
+        <Stack.Screen name="wardrobe" />
+      </Stack.Protected>
+    </Stack>
   );
 }

@@ -5,7 +5,7 @@ import { Frame, looks, useFrame, usePreferences } from "@/onboarding";
 
 export default function Wardrobe() {
   const { top, bottom } = useFrame();
-  const { choices } = usePreferences();
+  const { choices, user, logout } = usePreferences();
   const selectedLooks = looks.filter(([name]) => choices.styles.includes(name));
   const groups = [
     ["Style", choices.styles],
@@ -23,6 +23,9 @@ export default function Wardrobe() {
         }}
       >
         <Text className="font-display text-ink text-[42px]">My wardrobe</Text>
+        <Typography>
+          {user?.name} · {user?.email}
+        </Typography>
         <Image
           source={require("../../assets/onboarding/rack.jpg")}
           className="rounded-2xl"
@@ -53,11 +56,7 @@ export default function Wardrobe() {
           label="Edit preferences"
           onPress={() => router.replace("/onboarding/style")}
         />
-        <Button
-          label="Back to welcome"
-          variant="outline"
-          onPress={() => router.dismissTo("/")}
-        />
+        <Button label="Log out" variant="outline" onPress={logout} />
       </ScrollView>
     </Frame>
   );

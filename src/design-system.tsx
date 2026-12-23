@@ -25,6 +25,7 @@ export const palette = {
 export const colors = { ...palette, surface: "#F0E9DF", muted: "#62594C" };
 export const theme = vars(colors);
 const fonts = {
+  AurelItalic: require("@expo-google-fonts/cormorant-garamond/500Medium_Italic/CormorantGaramond_500Medium_Italic.ttf"),
   AurelSerif: require("@expo-google-fonts/cormorant-garamond/600SemiBold/CormorantGaramond_600SemiBold.ttf"),
   AurelSans: require("@expo-google-fonts/dm-sans/400Regular/DMSans_400Regular.ttf"),
   AurelBold: require("@expo-google-fonts/dm-sans/700Bold/DMSans_700Bold.ttf"),
@@ -104,6 +105,10 @@ export function ColorSwatch({ name }: { name: keyof typeof palette }) {
 
 // All strokes share a 24-unit grid and inherit the requested color.
 const paths = {
+  mail: "M2 5H22V19H2ZM2 5L12 12L22 5",
+  lock: "M4 10h16v12H4zM7 10V7a5 5 0 0 1 10 0v3M12 15v3",
+  eye: "M1 12Q12 -3 23 12Q12 27 1 12ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+  hidden: "M2 2l20 20M2 12q3-5 5-5M10 5q7-2 13 7l-3 4M4 15q5 6 12 3",
   home: "M3 10 12 2l9 8v12h-8v-5h-2v5H3Z",
   hanger:
     "M9.5 6a2.5 2.5 0 1 1 3.6 2.25Q12 8.8 12 11L2 17q-2 2 1 3h18q3-1 1-3l-10-6",
