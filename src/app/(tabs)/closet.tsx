@@ -1,5 +1,5 @@
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { router } from "expo-router";
+import { useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -10,8 +10,8 @@ import {
 } from "react-native";
 import { Button, colors, SectionHeading, Typography } from "@/design-system";
 import { Frame, looks, useFrame, usePreferences } from "@/onboarding";
-import { listItems, type Product } from "@/closet-api";
-import { Expired } from "@/auth";
+import { type Product } from "@/closet-api";
+import { useCloset } from "@/use-closet";
 
 function Piece({ item, refresh }: { item: Product; refresh: () => void }) {
   const [side, setSide] = useState(false);
@@ -78,40 +78,10 @@ function Piece({ item, refresh }: { item: Product; refresh: () => void }) {
   );
 }
 export default function Closet() {
-  const {
-    choices,
-    edit,
-    token,
-    logout,
-    closetRevision: revision,
-    refreshCloset: refresh,
-  } = usePreferences();
+  const { choices, edit } = usePreferences();
   const { top } = useFrame();
-  const [items, setItems] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const { items, loading, error, refresh } = useCloset();
   const saved = looks.filter(([name]) => choices.styles.includes(name));
-  useFocusEffect(
-    useCallback(() => {
-      if (!token) return;
-      const control = new AbortController();
-      setLoading(true);
-      setError(false);
-      listItems(token, control.signal, revision)
-        .then((result) => {
-          if (!control.signal.aborted) setItems(result.items);
-        })
-        .catch((e) => {
-          if (control.signal.aborted) return;
-          if (e instanceof Expired) void logout();
-          else setError(true);
-        })
-        .finally(() => {
-          if (!control.signal.aborted) setLoading(false);
-        });
-      return () => control.abort();
-    }, [token, revision, logout]),
-  );
   return (
     <Frame>
       <FlatList
@@ -147,7 +117,9 @@ export default function Closet() {
               </Text>
               <Pressable
                 accessibilityRole="link"
-                onPress={() => router.navigate("/home")}
+                onPress={() =>
+                  router.navigate({ pathname: "/home", params: { add: "1" } })
+                }
                 className="min-h-[44px] justify-center"
               >
                 <Text className="font-strong text-olive underline">
@@ -173,7 +145,9 @@ export default function Closet() {
               </Typography>
               <Button
                 label="Choose an outfit"
-                onPress={() => router.navigate("/home")}
+                onPress={() =>
+                  router.navigate({ pathname: "/home", params: { add: "1" } })
+                }
               />
             </View>
           )

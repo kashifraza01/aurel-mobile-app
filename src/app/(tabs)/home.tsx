@@ -1,6 +1,8 @@
 import { randomUUID } from "expo-crypto";
 import * as Picker from "expo-image-picker";
-import { router } from "expo-router";
+import { Wardrobe } from "@/wardrobe/wardrobe";
+import { useCloset } from "@/use-closet";
+import { router, useLocalSearchParams } from "expo-router";
 import { LockKeyhole } from "lucide-react-native";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
@@ -33,6 +35,8 @@ const empty = { name: "", category: "", color: "" };
 
 export default function Home() {
   const { token, logout, refreshCloset } = usePreferences();
+  const { items, loading, error: loadError, refresh } = useCloset();
+  const { add: showImporter } = useLocalSearchParams<{ add?: string }>();
   const { top, width, available } = useFrame();
   const [selection, setSelection] = useState<Selection | null>(null);
   const [manual, setManual] = useState(false);
@@ -56,6 +60,7 @@ export default function Home() {
   useEffect(() => () => controller.current?.abort(), []);
   function reset() {
     pending.current = null;
+    if (showImporter) router.setParams({ add: undefined });
     setSelection(null);
     setManual(false);
     setDetails(empty);
@@ -189,7 +194,6 @@ export default function Home() {
           ? "1 item added to your closet."
           : count + " items added to your closet.",
       );
-      router.navigate("/closet");
     } catch (e) {
       if (task.signal.aborted) return;
       if (e instanceof Expired) {
@@ -210,6 +214,43 @@ export default function Home() {
       controller.current = null;
       if (!task.signal.aborted) setStatus("");
     }
+  }
+  if (!selection && !showImporter) {
+    if (items.length > 0)
+      return (
+        <Wardrobe
+          items={items}
+          onAdd={() => pick()}
+          onManual={() => pick(true)}
+          refresh={refresh}
+          busy={busy}
+          message={
+            error || (loadError ? "Couldn’t refresh your wardrobe." : notice)
+          }
+          onDismiss={() => {
+            setNotice("");
+            setError("");
+            if (loadError) refresh();
+          }}
+        />
+      );
+    if (loading || loadError)
+      return (
+        <Frame>
+          <View className="flex-1 items-center justify-center gap-4 px-6">
+            {loading ? (
+              <ActivityIndicator color={colors.olive} />
+            ) : (
+              <>
+                <Text className="font-body text-ink text-center">
+                  Couldn’t open your wardrobe.
+                </Text>
+                <Button label="Try again" onPress={refresh} />
+              </>
+            )}
+          </View>
+        </Frame>
+      );
   }
   const preview = !!selection;
   const compact = available < 720;
@@ -395,10 +436,13 @@ export default function Home() {
             <Pressable
               accessibilityRole="link"
               className="min-h-[44px] justify-center"
-              onPress={() => router.navigate("/closet")}
+              onPress={() => {
+                reset();
+                if (!items.length) router.navigate("/closet");
+              }}
             >
               <Text className="font-body text-[17px] text-ink text-center">
-                Skip
+                {items.length ? "Back to wardrobe" : "Skip"}
               </Text>
             </Pressable>
           </View>

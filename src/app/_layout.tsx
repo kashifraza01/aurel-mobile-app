@@ -1,4 +1,5 @@
 import "../global.css";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Stack } from "expo-router";
 import { ActivityIndicator, Text, View } from "react-native";
 import { AurelTheme, Button, colors } from "@/design-system";
@@ -7,12 +8,14 @@ import { StatusBar } from "expo-status-bar";
 
 export default function RootLayout() {
   return (
-    <AurelTheme>
-      <StatusBar style="dark" />
-      <ProfileProvider>
-        <Routes />
-      </ProfileProvider>
-    </AurelTheme>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <AurelTheme>
+        <StatusBar style="dark" />
+        <ProfileProvider>
+          <Routes />
+        </ProfileProvider>
+      </AurelTheme>
+    </GestureHandlerRootView>
   );
 }
 function Routes() {
