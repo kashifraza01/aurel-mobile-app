@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "cloudhike": {
+      "type": "http",
+      "url": "https://cloudhike.dev/api/mcp"
+    }
+  }
+}
