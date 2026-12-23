@@ -44,6 +44,7 @@ function Routes() {
         <Stack.Screen name="onboarding/[step]" />
       </Stack.Protected>
       <Stack.Protected guard={!!user?.preferences && !editing}>
+        <Stack.Screen name="(tabs)" />
         <Stack.Screen name="wardrobe" />
       </Stack.Protected>
     </Stack>

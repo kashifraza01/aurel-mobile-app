@@ -1,0 +1,48 @@
+import { Tabs } from "expo-router";
+import { House, Shirt, ScanLine, UserRound } from "lucide-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { colors } from "@/design-system";
+
+const tabs = [
+  { name: "home", title: "Home", icon: House },
+  { name: "closet", title: "Closet", icon: Shirt },
+  { name: "try-on", title: "TryOn", icon: ScanLine },
+  { name: "profile", title: "Profile", icon: UserRound },
+] as const;
+
+export default function TabLayout() {
+  const bottom = Math.max(8, useSafeAreaInsets().bottom);
+  return (
+    <Tabs
+      backBehavior="firstRoute"
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors.olive,
+        tabBarInactiveTintColor: colors.muted,
+        tabBarLabelPosition: "below-icon",
+        tabBarLabelStyle: { fontFamily: "AurelSans", fontSize: 12 },
+        tabBarStyle: {
+          backgroundColor: colors.cream,
+          borderTopColor: colors.line,
+          height: 62 + bottom,
+          paddingTop: 6,
+          paddingBottom: bottom,
+          elevation: 0,
+        },
+      }}
+    >
+      {tabs.map(({ name, title, icon: Icon }) => (
+        <Tabs.Screen
+          key={name}
+          name={name}
+          options={{
+            title,
+            tabBarIcon: ({ focused, color }) => (
+              <Icon size={24} color={color} strokeWidth={focused ? 2.4 : 1.6} />
+            ),
+          }}
+        />
+      ))}
+    </Tabs>
+  );
+}

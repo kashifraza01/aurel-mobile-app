@@ -9,7 +9,7 @@ export default function Welcome() {
   if (user)
     return (
       <Redirect
-        href={user.preferences && !editing ? "/wardrobe" : "/onboarding/style"}
+        href={user.preferences && !editing ? "/home" : "/onboarding/style"}
       />
     );
   const size = Math.min(width * 0.124, 56);
