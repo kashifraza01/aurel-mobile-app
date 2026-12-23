@@ -1,9 +1,10 @@
+import { Image as Portrait } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { Button, Icon, colors } from "@/design-system";
-import { Frame, useFrame, usePreferences } from "@/onboarding";
+import { Frame, looks, useFrame, usePreferences } from "@/onboarding";
 
 const steps = [
   {
@@ -26,14 +27,6 @@ const steps = [
   },
 ] as const;
 
-const looks = [
-  ["Classic", require("../../../assets/onboarding/classic.jpg")],
-  ["Minimal", require("../../../assets/onboarding/minimal.jpg")],
-  ["Casual", require("../../../assets/onboarding/casual.jpg")],
-  ["Tailored", require("../../../assets/onboarding/tailored.jpg")],
-  ["Sporty", require("../../../assets/onboarding/sporty.jpg")],
-  ["Bohemian", require("../../../assets/onboarding/bohemian.jpg")],
-] as const;
 const fabrics = [
   ["Ivory", "#EBDDC8"],
   ["Charcoal", "#302D2B"],
@@ -208,7 +201,9 @@ export default function Onboarding() {
                 className="w-[48.4%] overflow-hidden rounded-[14px] bg-surface"
                 style={{ height: (grid - 24) / 3 }}
               >
-                <Image
+                <Portrait
+                  contentFit="cover"
+                  contentPosition="top center"
                   style={{
                     position: "absolute",
                     width: "100%",
@@ -217,7 +212,7 @@ export default function Onboarding() {
                   source={source}
                 />
                 <LinearGradient
-                  colors={["#8657291A", "#4E301408", "#231605AA"]}
+                  colors={["#23160500", "#23160500", "#231605C0"]}
                   locations={[0, 0.56, 1]}
                   style={{ flex: 1, justifyContent: "flex-end", padding: 13 }}
                 >

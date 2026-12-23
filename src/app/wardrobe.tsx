@@ -1,11 +1,12 @@
 import { router } from "expo-router";
 import { ScrollView, View, Text, Image } from "react-native";
 import { Button, SectionHeading, Typography } from "@/design-system";
-import { Frame, useFrame, usePreferences } from "@/onboarding";
+import { Frame, looks, useFrame, usePreferences } from "@/onboarding";
 
 export default function Wardrobe() {
   const { top, bottom } = useFrame();
   const { choices } = usePreferences();
+  const selectedLooks = looks.filter(([name]) => choices.styles.includes(name));
   const groups = [
     ["Style", choices.styles],
     ["Color palette", choices.palette],
@@ -30,6 +31,19 @@ export default function Wardrobe() {
         {groups.map(([title, values]) => (
           <View key={title} className="gap-2">
             <SectionHeading>{title}</SectionHeading>
+            {title === "Style" && selectedLooks.length > 0 && (
+              <View className="flex-row flex-wrap gap-2">
+                {selectedLooks.map(([name, source]) => (
+                  <Image
+                    key={name}
+                    source={source}
+                    accessibilityLabel={name}
+                    className="rounded-lg"
+                    style={{ width: 76, height: 76 }}
+                  />
+                ))}
+              </View>
+            )}
             <Typography>
               {values.join(" · ") || "No preferences yet"}
             </Typography>

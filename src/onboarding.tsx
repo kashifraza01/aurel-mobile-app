@@ -10,6 +10,15 @@ import {
 import { View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+export const looks = [
+  ["Classic", require("../assets/onboarding/classic.jpg")],
+  ["Minimal", require("../assets/onboarding/minimal.jpg")],
+  ["Casual", require("../assets/onboarding/casual.jpg")],
+  ["Tailored", require("../assets/onboarding/tailored.jpg")],
+  ["Sporty", require("../assets/onboarding/sporty.jpg")],
+  ["Bohemian", require("../assets/onboarding/bohemian.jpg")],
+] as const;
+
 export type Preferences = {
   styles: string[];
   palette: string[];

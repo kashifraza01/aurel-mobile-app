@@ -1,13 +1,11 @@
-# Unsplash photography
+# Onboarding images
+
+The Classic, Minimal, Casual, Tailored, Sporty, and Bohemian portraits were generated for AUREL using the same fictional model. The Classic portrait served as the reference for the other five looks.
+
+## Unsplash photography
 
 - [welcome](https://images.unsplash.com/photo-1720746943211-b03c22290261)
 - [inset](https://images.unsplash.com/photo-1641956187585-de81e78f1f66)
-- [classic](https://images.unsplash.com/photo-1720575796966-7d1483e238e5)
-- [minimal](https://images.unsplash.com/photo-1574201635302-388dd92a4c3f)
-- [casual](https://images.unsplash.com/photo-1758764340872-7c07d883227f)
-- [tailored](https://images.unsplash.com/photo-1721333689050-45009c97daa2)
-- [sporty](https://images.unsplash.com/photo-1691132615844-b013a05b51e7)
-- [bohemian](https://images.unsplash.com/photo-1569283882015-ba2ef694b75c)
 - [rack](https://images.unsplash.com/photo-1604882767135-b41fac508fff)
 - [texture](https://images.unsplash.com/photo-1636715986446-d58f0f9b3916)
 - [everyday](https://images.unsplash.com/photo-1777013486360-699af7c80ff3)
