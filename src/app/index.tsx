@@ -5,10 +5,12 @@ import { Frame, useFrame, usePreferences } from "@/onboarding";
 
 export default function Welcome() {
   const { height, width, bottom, top } = useFrame();
-  const { user } = usePreferences();
+  const { user, editing } = usePreferences();
   if (user)
     return (
-      <Redirect href={user.preferences ? "/wardrobe" : "/onboarding/style"} />
+      <Redirect
+        href={user.preferences && !editing ? "/wardrobe" : "/onboarding/style"}
+      />
     );
   const size = Math.min(width * 0.124, 56);
   const hero = Math.max(

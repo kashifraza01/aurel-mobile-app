@@ -105,6 +105,7 @@ export default function Onboarding() {
       accessibilityLabel: name,
       accessibilityState: { checked: selected.includes(name) },
       "aria-checked": selected.includes(name),
+      disabled: saving,
       onPress: () => toggle(group, name),
     };
   }
@@ -122,7 +123,6 @@ export default function Onboarding() {
     setSaving(true);
     try {
       await save(skip ? { ...choices, occasions: [] } : choices);
-      router.dismissTo("/");
     } catch {
       setError(true);
     } finally {
@@ -143,7 +143,7 @@ export default function Onboarding() {
               index && router.canGoBack()
                 ? router.back()
                 : user?.preferences
-                  ? (discard(), router.dismissTo("/"))
+                  ? discard()
                   : logout()
             }
             className="w-[48px] h-[48px] justify-center"

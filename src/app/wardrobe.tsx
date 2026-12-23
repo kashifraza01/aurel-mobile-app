@@ -1,11 +1,10 @@
-import { router } from "expo-router";
 import { ScrollView, View, Text, Image } from "react-native";
 import { Button, SectionHeading, Typography } from "@/design-system";
 import { Frame, looks, useFrame, usePreferences } from "@/onboarding";
 
 export default function Wardrobe() {
   const { top, bottom } = useFrame();
-  const { choices, user, logout } = usePreferences();
+  const { choices, user, logout, edit } = usePreferences();
   const selectedLooks = looks.filter(([name]) => choices.styles.includes(name));
   const groups = [
     ["Style", choices.styles],
@@ -52,10 +51,7 @@ export default function Wardrobe() {
             </Typography>
           </View>
         ))}
-        <Button
-          label="Edit preferences"
-          onPress={() => router.replace("/onboarding/style")}
-        />
+        <Button label="Edit preferences" onPress={edit} />
         <Button label="Log out" variant="outline" onPress={logout} />
       </ScrollView>
     </Frame>

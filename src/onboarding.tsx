@@ -42,6 +42,7 @@ function useProfile() {
     user: Profile;
   } | null>(null);
   const [choices, setChoices] = useState(initial);
+  const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -76,6 +77,7 @@ function useProfile() {
   }
   async function logout() {
     const token = session?.token;
+    setEditing(false);
     setSession(null);
     setChoices(initial);
     setFailed(false);
@@ -102,6 +104,8 @@ function useProfile() {
     if (!session) throw new Expired();
     try {
       const user = await profile(session.token, values);
+      setEditing(false);
+      setChoices(user.preferences ?? values);
       setSession((current) =>
         current?.token === session.token ? { ...current, user } : current,
       );
@@ -111,9 +115,12 @@ function useProfile() {
     }
   }
   function discard() {
+    setEditing(false);
     setChoices(session?.user.preferences ?? initial);
   }
   return {
+    editing,
+    edit: () => setEditing(true),
     choices,
     toggle,
     save,

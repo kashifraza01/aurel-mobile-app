@@ -16,7 +16,7 @@ export default function RootLayout() {
   );
 }
 function Routes() {
-  const { loading, failed, reload, logout, user } = usePreferences();
+  const { loading, failed, reload, logout, user, editing } = usePreferences();
   if (loading || failed)
     return (
       <View className="flex-1 justify-center px-7 gap-4">
@@ -40,10 +40,10 @@ function Routes() {
         <Stack.Screen name="login" />
         <Stack.Screen name="register" />
       </Stack.Protected>
-      <Stack.Protected guard={!!user}>
+      <Stack.Protected guard={!!user && (!user.preferences || editing)}>
         <Stack.Screen name="onboarding/[step]" />
       </Stack.Protected>
-      <Stack.Protected guard={!!user?.preferences}>
+      <Stack.Protected guard={!!user?.preferences && !editing}>
         <Stack.Screen name="wardrobe" />
       </Stack.Protected>
     </Stack>
