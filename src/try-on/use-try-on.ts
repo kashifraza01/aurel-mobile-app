@@ -1,0 +1,295 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, Platform } from "react-native";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { randomUUID } from "expo-crypto";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Picker from "expo-image-picker";
+import { File, Paths } from "expo-file-system";
+import * as Sharing from "expo-sharing";
+import { request, prepare, ImportError } from "@/closet-api";
+import { Expired } from "@/auth";
+import { usePreferences } from "@/onboarding";
+
+export type Session = {
+  id: string;
+  state: "queued" | "running" | "ready" | "failed";
+  count: number;
+  created: string;
+  looks: { url: string; favorite: boolean }[];
+};
+type Library = { photo: string | null; sessions: Session[] };
+type Page = "setup" | "tips" | "source" | "check" | "history" | "session";
+const active = (s: Session) => s.state === "queued" || s.state === "running";
+
+async function shareImage(url: string) {
+  if (Platform.OS === "web") {
+    const link = document.createElement("a");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.download = "AUREL-look.jpg";
+    if (navigator.share) await navigator.share({ title: "My AUREL look", url });
+    else link.click();
+    return;
+  }
+  if (!(await Sharing.isAvailableAsync()))
+    throw new ImportError("Sharing is unavailable on this device.");
+  const file = new File(Paths.cache, randomUUID() + ".jpg");
+  try {
+    await File.downloadFileAsync(url, file);
+    await Sharing.shareAsync(file.uri, {
+      mimeType: "image/jpeg",
+      UTI: "public.jpeg",
+      dialogTitle: "Share look",
+    });
+  } finally {
+    if (file.exists) file.delete();
+  }
+}
+
+export function useTryOn() {
+  const { token, logout, user } = usePreferences();
+  const pendingKey = "aurel.try-on.pending." + user?.email;
+  const { style } = useLocalSearchParams<{ style?: string }>();
+  const [library, setLibrary] = useState<Library>();
+  const [page, setPage] = useState<Page>("setup");
+  const [id, setId] = useState("");
+  const [index, setIndex] = useState(0);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [blocked, setBlocked] = useState(false);
+  const [asset, setAsset] = useState<Picker.ImagePickerAsset>();
+  const [consent, setConsent] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [fromHistory, setFromHistory] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const initial = useRef(true);
+  const retry = useRef<() => void>(() => {});
+  const running = library?.sessions.find(active);
+  const current = library?.sessions.find((s) => s.id === id);
+  const go = useCallback(
+    (next: Page) => {
+      if (next === "setup") {
+        setAsset(undefined);
+        void AsyncStorage.removeItem(pendingKey).catch(() => {});
+      }
+      setError("");
+      setBlocked(false);
+      setPage(next);
+    },
+    [pendingKey],
+  );
+  const open = (session: Session, history = false, i = 0) => {
+    setId(session.id);
+    setIndex(i);
+    setFromHistory(history);
+    go("session");
+  };
+  const api = useCallback(
+    <T>(path: string, signal: AbortSignal, body?: unknown) =>
+      request<T>("/try-on" + path, token!, signal, body),
+    [token],
+  );
+  useEffect(() => () => pending.current?.abort(), []);
+  useFocusEffect(
+    useCallback(() => {
+      if (!token || busy) return;
+      const controller = new AbortController();
+      let timer: ReturnType<typeof setTimeout>;
+      let fetching = false;
+      async function load() {
+        if (fetching || controller.signal.aborted) return;
+        fetching = true;
+        clearTimeout(timer);
+        try {
+          const [data, lastJob] = await Promise.all([
+            api<Library>("", controller.signal),
+            initial.current
+              ? AsyncStorage.getItem(pendingKey).catch(() => null)
+              : null,
+          ]);
+          if (controller.signal.aborted) return;
+          setLibrary(data);
+          const task = data.sessions.find(active);
+          if (initial.current) {
+            initial.current = false;
+            const latest = task ?? data.sessions.find((s) => s.id === lastJob);
+            if (latest) {
+              setId(latest.id);
+              setPage("session");
+            }
+          }
+          if (task) timer = setTimeout(load, 3000);
+        } catch (e) {
+          if (controller.signal.aborted) return;
+          if (e instanceof Expired) void logout();
+          else {
+            retry.current = () => {
+              setError("");
+              void load();
+            };
+            setError("Couldn’t refresh your try-on. Check your connection.");
+          }
+        } finally {
+          fetching = false;
+        }
+      }
+      void load();
+      const sub = AppState.addEventListener("change", (state) => {
+        if (state === "active") void load();
+        else clearTimeout(timer);
+      });
+      return () => {
+        sub.remove();
+        clearTimeout(timer);
+        controller.abort();
+      };
+    }, [api, busy, logout, pendingKey, token]),
+  );
+
+  async function run(
+    label: string,
+    action: (signal: AbortSignal) => Promise<void>,
+  ) {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    retry.current = () => void run(label, action);
+    setBusy(label);
+    setError("");
+    setBlocked(false);
+    try {
+      await action(controller.signal);
+    } catch (e) {
+      if (e instanceof Expired) void logout();
+      else if (
+        !controller.signal.aborted &&
+        !(e instanceof Error && e.name === "AbortError")
+      )
+        setError(
+          e instanceof ImportError
+            ? e.message
+            : "Couldn’t " + label.toLowerCase() + ". Please try again.",
+        );
+    } finally {
+      pending.current = null;
+      setBusy("");
+    }
+  }
+  const review = useCallback(
+    (photo: Picker.ImagePickerAsset) => {
+      initial.current = false;
+      setAsset(photo);
+      setConsent(false);
+      setConfirmed(false);
+      go("check");
+    },
+    [go],
+  );
+  useEffect(() => {
+    if (Platform.OS === "android")
+      void Picker.getPendingResultAsync()
+        .then((r) => {
+          if (r && "assets" in r && r.assets) review(r.assets[0]);
+        })
+        .catch(() => {});
+  }, [review]);
+  function pick(camera: boolean) {
+    return run(camera ? "Open camera" : "Open gallery", async () => {
+      if (camera && Platform.OS !== "web") {
+        const p = await Picker.requestCameraPermissionsAsync();
+        if (!p.granted) {
+          setBlocked(!p.canAskAgain);
+          throw new ImportError(
+            "Allow camera access or choose a photo from your gallery.",
+          );
+        }
+      }
+      const result = await (
+        camera ? Picker.launchCameraAsync : Picker.launchImageLibraryAsync
+      )({ mediaTypes: ["images"], quality: 1 });
+      if (!result.canceled) review(result.assets[0]);
+    });
+  }
+  function save() {
+    if (!asset || !consent) return;
+    return run("Check photo", async (signal) => {
+      const data = await api<{ photo: string }>("/photo", signal, {
+        photo: await prepare(asset),
+      });
+      setLibrary((prev) => ({
+        sessions: prev?.sessions ?? [],
+        photo: data.photo,
+      }));
+      setConfirmed(true);
+    });
+  }
+  function generate(ids: string[], count: number, resume?: Session) {
+    const jobId = resume?.id ?? randomUUID();
+    return run("Prepare looks", async (signal) => {
+      const session = await api<Session>(resume ? "/retry" : "/start", signal, {
+        id: jobId,
+        ids,
+        count,
+        style,
+      });
+      void AsyncStorage.setItem(pendingKey, session.id).catch(() => {});
+      setLibrary((prev) => ({
+        photo: prev?.photo ?? null,
+        sessions: [
+          session,
+          ...(prev?.sessions ?? []).filter((s) => s.id !== session.id),
+        ],
+      }));
+      open(session);
+    });
+  }
+  function favorite() {
+    if (!current) return;
+    const favorite = !current.looks[index].favorite;
+    return run("Update favorite", async (signal) => {
+      await api("/favorite", signal, { id, index, favorite });
+      setLibrary(
+        (prev) =>
+          prev && {
+            ...prev,
+            sessions: prev.sessions.map((s) =>
+              s.id !== id
+                ? s
+                : {
+                    ...s,
+                    looks: s.looks.map((l, i) =>
+                      i === index ? { ...l, favorite } : l,
+                    ),
+                  },
+            ),
+          },
+      );
+    });
+  }
+  return {
+    page,
+    go,
+    open,
+    busy,
+    error,
+    blocked,
+    asset,
+    consent,
+    setConsent,
+    confirmed,
+    pick,
+    save,
+    library,
+    current,
+    running,
+    index,
+    setIndex,
+    generate,
+    favorite,
+    fromHistory,
+    retry: () => retry.current(),
+    share: () =>
+      current && run("Share look", () => shareImage(current.looks[index].url)),
+  };
+}

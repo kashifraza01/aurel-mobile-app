@@ -22,7 +22,7 @@ export class ImportError extends Error {
   }
 }
 
-async function request<T>(
+export async function request<T>(
   path: string,
   token: string,
   signal: AbortSignal,

@@ -49,6 +49,15 @@ async function signup() {
   assert.ok(user.id);
   accounts.push(user.id);
   assert.ok(token);
+  if (process.argv.includes("--try-on")) {
+    const sql = postgres(DIRECT_URL, { max: 1 });
+    try {
+      await sql`insert into wardrobe_profiles(user_id,email,name) values(${user.id},${data.email},'Aurel Test')`;
+    } finally {
+      await sql.end();
+    }
+    return token;
+  }
   await auth("/sign-out", {}, token);
   assert.equal((await request("/me", token)).status, 401);
   return (await auth("/sign-in/email", data)).token;
@@ -56,42 +65,55 @@ async function signup() {
 try {
   const token = await signup();
   const other = await signup();
-  const prefs = { styles: ["Classic"], occasions: ["Date night"], palette: [] };
-  assert.equal(
-    (await request("/me", token, { ...prefs, userId: accounts[1] }, "PUT"))
-      .status,
-    400,
-  );
-  assert.equal(
-    (await request("/me", token, { ...prefs, styles: ["invalid"] }, "PUT"))
-      .status,
-    400,
-  );
-  assert.equal((await request("/me", token, prefs, "PUT")).status, 200);
-  assert.deepEqual(
-    (await (await request("/me", token)).json()).preferences,
-    prefs,
-  );
-  assert.equal((await (await request("/me", other)).json()).preferences, null);
-  const verifier = random();
-  const challenge = createHash("sha256").update(verifier).digest("hex");
-  const { code } = await (await request("/grant", token, { challenge })).json();
-  assert.ok(code);
-  assert.equal(
-    (await request("/exchange", "", { code, verifier: random() })).status,
-    401,
-  );
-  const result = await (
-    await request("/exchange", "", { code, verifier })
-  ).json();
-  assert.ok(result?.token === token);
-  assert.equal(
-    (await request("/exchange", "", { code, verifier })).status,
-    401,
-  );
-  console.log("Profile isolation and code exchange passed");
-  if (process.argv.includes("--closet"))
-    await (await import("./closet-smoke.mjs")).testCloset(token, other);
+  if (process.argv.includes("--try-on")) {
+    await (await import("./closet-smoke.mjs")).testTryOn(token, other);
+  } else {
+    const prefs = {
+      styles: ["Classic"],
+      occasions: ["Date night"],
+      palette: [],
+    };
+    assert.equal(
+      (await request("/me", token, { ...prefs, userId: accounts[1] }, "PUT"))
+        .status,
+      400,
+    );
+    assert.equal(
+      (await request("/me", token, { ...prefs, styles: ["invalid"] }, "PUT"))
+        .status,
+      400,
+    );
+    assert.equal((await request("/me", token, prefs, "PUT")).status, 200);
+    assert.deepEqual(
+      (await (await request("/me", token)).json()).preferences,
+      prefs,
+    );
+    assert.equal(
+      (await (await request("/me", other)).json()).preferences,
+      null,
+    );
+    const verifier = random();
+    const challenge = createHash("sha256").update(verifier).digest("hex");
+    const { code } = await (
+      await request("/grant", token, { challenge })
+    ).json();
+    assert.ok(code);
+    assert.equal(
+      (await request("/exchange", "", { code, verifier: random() })).status,
+      401,
+    );
+    const result = await (
+      await request("/exchange", "", { code, verifier })
+    ).json();
+    assert.ok(result?.token === token);
+    assert.equal(
+      (await request("/exchange", "", { code, verifier })).status,
+      401,
+    );
+    console.log("Profile isolation and code exchange passed");
+    if (process.argv.includes("--closet"))
+      await (await import("./closet-smoke.mjs")).testCloset(token, other);
+  }
 } catch (e) {
   console.error(
     e.name,
@@ -102,7 +124,7 @@ try {
 } finally {
   const sql = postgres(DIRECT_URL, { max: 1 });
   for (const id of accounts) {
-    if (process.argv.includes("--closet"))
+    if (process.argv.includes("--closet") || process.argv.includes("--try-on"))
       await (await import("./closet-smoke.mjs")).cleanCloset(sql, id);
     await sql`delete from wardrobe_profiles where user_id=${id}`;
     const r = await fetch(AUTH_URL + "/admin/users/" + encodeURIComponent(id), {

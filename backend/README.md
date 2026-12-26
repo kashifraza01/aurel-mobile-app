@@ -19,6 +19,14 @@ For the current deployment, run `node --env-file=.env.local backend/configure-cl
 - `GET /items` returns the signed-in user's products with one-hour signed links. Database rows store private S3 addresses. Remove the associated S3 objects before deleting a profile.
 - Run `node --env-file=.env.local backend/smoke.mjs --closet` on a test project with Node 24. Add `--live-ai` to use provider quota on the generated Classic outfit and test the first detected product against the deployed service. Both tests use Sharp to simulate device cropping and remove their temporary users and uploaded images.
 
+## Virtual Try-On
+
+Apply `003_tryon.sql` after the closet migration. Enable CloudHike Jobs and deploy the updated closet function. The worker URL in the function targets this project's closet endpoint. Change it before deploying to a different environment. Jobs receives a single-use job ticket. Provider credentials, garment object keys and photo data stay out of the queue.
+
+Authenticated `GET /try-on` returns the current photo and session history with temporary image links. `POST /try-on/photo` checks framing with Gemini before replacing the photo. `/try-on/start` accepts a client UUID, two or three looks, selected Closet IDs and an optional style. Each worker generates one look with FLUX.2 Klein 4B, commits the private JPEG, then queues the next look. A job interrupted for two minutes becomes retryable on refresh. `/try-on/retry` continues from the first missing result with the original photo. `/try-on/favorite` updates the bookmark without deleting the image. Include tryon_photos.photo and tryon_sessions.results in private object cleanup before removing an account.
+
+For the live test set `TRYON_BOARD` to the 1805 × 871 Board-13 PNG and `TRYON_COUNT` to 2 or 3, then run `node --env-file=.env.local backend/smoke.mjs --try-on`. This sends the sample person and jacket to the configured providers, consumes quota, and removes its temporary accounts and objects.
+
 ## Configuration
 
 In the project root, use a Git-ignored `.env.local`. Copy the project's public Auth URL and publishable key into `EXPO_PUBLIC_AUTH_URL` and `EXPO_PUBLIC_AUTH_PUBLISHABLE_KEY`. Set `EXPO_PUBLIC_API_URL` to `https://wardrobe-kashify-26kefh.apps.cloudhike.dev`. Keep `AUTH_SECRET_KEY`, `DATABASE_URL` and `DIRECT_URL` server-only.

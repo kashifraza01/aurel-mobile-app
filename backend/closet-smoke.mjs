@@ -179,6 +179,86 @@ export async function testCloset(token, other) {
   console.log("Closet isolation, manual add, retry and transparency passed");
 }
 
+export async function testTryOn(token, other) {
+  const call = async (path, body, t = token, status = 200) => {
+    const response = await fetch(url + path, {
+      method: body ? "POST" : "GET",
+      headers: {
+        Authorization: "Bearer " + t,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    console.log(path, response.status, data.state ?? data.message ?? "");
+    assert.equal(response.status, status);
+    return data;
+  };
+  const fixture = async (left, top, width, height) =>
+    (
+      await sharp(process.env.TRYON_BOARD)
+        .extract({ left, top, width, height })
+        .resize({ height: 800 })
+        .jpeg()
+        .toBuffer()
+    ).toString("base64");
+  const photo = await fixture(495, 181, 220, 326);
+  const image = await fixture(43, 569, 56, 73);
+  await call(
+    "/items",
+    {
+      id: randomUUID(),
+      manual: true,
+      items: [
+        {
+          name: "Brown jacket",
+          category: "Jacket",
+          color: "Brown",
+          productId: "1",
+          view: "front",
+          box: [0, 0, 1000, 1000],
+          image,
+        },
+      ],
+    },
+    token,
+    201,
+  );
+  const ids = (await call("/items")).items.map((item) => item.id);
+  await call("/try-on/photo", { photo });
+  const id = randomUUID();
+  const count = Number(process.env.TRYON_COUNT ?? 2);
+  await call("/try-on/start", { id, count, ids: [] }, token, 400);
+  let session = await call("/try-on/start", { id, count, ids });
+  assert.equal((await call("/try-on/start", { id, count, ids })).id, id);
+  assert.deepEqual(await call("/try-on", undefined, other), {
+    photo: null,
+    sessions: [],
+  });
+  for (
+    let i = 0;
+    i < 45 && ["queued", "running"].includes(session.state);
+    i++
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    session = (await call("/try-on")).sessions[0];
+    console.log(session.state, session.looks.length);
+  }
+  assert.equal(session.state, "ready");
+  assert.equal(session.looks.length, count);
+  const images = await Promise.all(
+    session.looks.map(async (look) => {
+      assert.ok(look.favorite);
+      const r = await fetch(look.url);
+      assert.ok(r.ok);
+      return Buffer.from(await r.arrayBuffer());
+    }),
+  );
+  assert.ok(!images[0].equals(images[1]));
+  await call("/try-on/favorite", { id, index: 0, favorite: false }, other, 404);
+  await call("/try-on/favorite", { id, index: 0, favorite: false });
+  assert.equal((await call("/try-on")).sessions[0].looks[0].favorite, false);
+}
 export async function cleanCloset(sql, owner) {
   const rows =
     await sql`select views from closet_items where owner_id=${owner}`;
@@ -194,6 +274,14 @@ export async function cleanCloset(sql, owner) {
     },
   });
   const Bucket = env.S3_BUCKET;
+  if (process.argv.includes("--try-on")) {
+    const keys =
+      await sql`select photo as key from tryon_photos where owner_id=${owner} union select unnest(results) from tryon_sessions where owner_id=${owner}`;
+    for (const { key: Key } of keys) {
+      assert.ok(Key.startsWith("tryon/"));
+      await storage.send(new DeleteObjectCommand({ Bucket, Key }));
+    }
+  }
   for (const row of rows)
     for (const { url } of row.views) {
       assert.ok(url.startsWith("s3://" + Bucket + "/closet/"));

@@ -38,11 +38,12 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "AUREL uses selected photos to identify clothing and add items to your closet.",
-          "cameraPermission": false,
+          "photosPermission": "AUREL uses selected photos for closet imports and virtual try-on.",
+          "cameraPermission": "Take a full-length photo to preview your outfits in AUREL.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,
