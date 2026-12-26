@@ -1,10 +1,17 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { Image, Pressable, Text, View } from "react-native";
-import { colors } from "@/design-system";
+import { Button, colors } from "@/design-system";
 import { looks, useFrame, usePreferences } from "@/onboarding";
 import { WardrobeScreen } from "@/wardrobe-screen";
+import { useCloset } from "@/use-closet";
+import { useSelection } from "@/wardrobe/selection";
+import { TryOnStrip } from "@/wardrobe/try-on";
+import { Piece } from "@/wardrobe/piece";
+import { photo } from "@/wardrobe/products";
 
 export default function TryOn() {
+  const { loading, error, refresh } = useCloset();
+  const { outfit, selected: ids } = useSelection();
   const { style } = useLocalSearchParams<{ style?: string }>();
   const { choices } = usePreferences();
   const { available } = useFrame();
@@ -13,7 +20,37 @@ export default function TryOn() {
     looks.find(([name]) => choices.styles.includes(name)) ??
     looks[0];
   return (
-    <WardrobeScreen title="TryOn">
+    <WardrobeScreen title="Virtual Try-On">
+      {ids.length > 0 && error && (
+        <Button label="Retry loading outfit" onPress={refresh} />
+      )}
+      {ids.length > 0 && loading && !outfit.length && (
+        <Text className="font-body text-ink">Loading outfit…</Text>
+      )}
+      {!!outfit.length && (
+        <>
+          <View className="flex-row flex-wrap justify-between gap-y-3">
+            {outfit.map((item) => (
+              <View
+                key={item.id}
+                className="w-[48%] bg-surface rounded-xl p-3 gap-2"
+              >
+                <View style={{ aspectRatio: 1 }}>
+                  <Piece
+                    key={photo(item, "front")}
+                    uri={photo(item, "front")}
+                  />
+                </View>
+                <Text className="font-body text-ink">{item.name}</Text>
+              </View>
+            ))}
+          </View>
+          <TryOnStrip review />
+          <Text className="font-display text-ink text-[28px]">
+            Style inspiration
+          </Text>
+        </>
+      )}
       <Image
         accessibilityLabel={`${selected} outfit preview`}
         source={source}

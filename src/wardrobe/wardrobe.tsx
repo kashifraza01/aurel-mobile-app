@@ -28,6 +28,8 @@ import { filterProducts, isAccessory, photo, productName } from "./products";
 import { Rack } from "./rack";
 import { Shelves } from "./shelves";
 import { Piece } from "./piece";
+import { ItemAction, TryOnStrip } from "./try-on";
+import { useSelection } from "./selection";
 
 type Props = {
   items: Product[];
@@ -69,7 +71,7 @@ function Round({
   );
 }
 
-function Detail({
+export function Detail({
   item,
   close,
   refresh,
@@ -99,6 +101,7 @@ function Detail({
             <Text style={[styles.itemName, { flex: 1 }]}>
               {productName(item)}
             </Text>
+            <ItemAction item={item} favorite />
             <Round icon={X} label="Close preview" onPress={close} />
           </View>
           <Text style={styles.small}>
@@ -107,6 +110,7 @@ function Detail({
           <View style={styles.preview}>
             <Piece key={uri} uri={uri} shadow />
           </View>
+          {!side && <ItemAction item={item} full />}
           {item.views.length > 1 && (
             <Button
               variant="outline"
@@ -121,6 +125,7 @@ function Detail({
           >
             <Text style={styles.small}>Reload image</Text>
           </Pressable>
+          <TryOnStrip onReview={close} />
         </View>
       </View>
     </Modal>
@@ -185,6 +190,7 @@ function Collection({
             >
               {productName(item)}
             </Text>
+            <ItemAction item={item} />
             <Pressable
               accessibilityRole="button"
               onPress={() => setExpanded(true)}
@@ -217,6 +223,7 @@ export function Wardrobe({
   refresh,
 }: Props) {
   const { top, width, available } = useFrame();
+  const { outfit } = useSelection();
   const [accessory, setAccessory] = useState(() => items.every(isAccessory));
   const [alpha, setAlpha] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -377,18 +384,21 @@ export function Wardrobe({
             />
           </View>
         )}
-        <View style={styles.footer}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Style me"
-            style={({ pressed }) => [styles.cta, pressed && styles.dim]}
-            onPress={() => router.navigate("/try-on")}
-          >
-            <Text style={[styles.label, styles.light]}>Style me</Text>
-            <ArrowRight size={21} color={colors.cream} />
-          </Pressable>
-        </View>
+        {!outfit.length && (
+          <View style={styles.footer}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Style me"
+              style={({ pressed }) => [styles.cta, pressed && styles.dim]}
+              onPress={() => router.navigate("/try-on")}
+            >
+              <Text style={[styles.label, styles.light]}>Style me</Text>
+              <ArrowRight size={21} color={colors.cream} />
+            </Pressable>
+          </View>
+        )}
       </ScrollView>
+      <TryOnStrip />
     </Frame>
   );
 }

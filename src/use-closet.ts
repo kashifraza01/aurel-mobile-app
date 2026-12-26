@@ -1,14 +1,15 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Expired } from "./auth";
-import { listItems, type Product } from "./closet-api";
+import { listItems } from "./closet-api";
+import { useSelection } from "./wardrobe/selection";
 import { usePreferences } from "./onboarding";
 
 // Reissue signed URLs on focus or after an import, keeping the current
 // collection visible during a refresh.
 export function useCloset() {
   const { token, logout, closetRevision, refreshCloset } = usePreferences();
-  const [items, setItems] = useState<Product[]>([]);
+  const { items, setItems } = useSelection();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   useFocusEffect(
@@ -31,7 +32,7 @@ export function useCloset() {
           if (!signal.aborted) setLoading(false);
         });
       return () => controller.abort();
-    }, [token, closetRevision, logout]),
+    }, [token, closetRevision, logout, setItems]),
   );
   return { items, loading, error, refresh: refreshCloset };
 }
