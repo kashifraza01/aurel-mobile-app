@@ -250,14 +250,116 @@ export async function testTryOn(token, other) {
     assert.equal(response.status, status);
     return data;
   };
+  const styling = process.argv.includes("--style-me");
   const fixture = async (left, top, width, height) =>
     (
-      await sharp(process.env.TRYON_BOARD)
+      await sharp(
+        styling ? process.env.STYLE_ME_BOARD : process.env.TRYON_BOARD,
+      )
         .extract({ left, top, width, height })
         .resize({ height: 800 })
         .jpeg()
         .toBuffer()
     ).toString("base64");
+  if (styling) {
+    const mood = { occasion: "Brunch", vibe: "Chic" };
+    await call("/style-me", mood, token, 422);
+    const products = [
+      ["Jacket", "Brown", 1380, 644, 84, 72],
+      ["Dress", "Cream", 1482, 643, 79, 74],
+      ["Bag", "Olive", 1583, 643, 77, 73],
+      ["Sneakers", "White", 1673, 648, 90, 63],
+      ["Shirt", "Ivory", 690, 216, 112, 115],
+      ["Trousers", "Beige", 799, 264, 72, 168],
+    ];
+    for (const [category, color, ...rect] of products) {
+      await call(
+        "/items",
+        {
+          id: randomUUID(),
+          manual: true,
+          items: [
+            {
+              name: color + " " + category,
+              category,
+              color,
+              productId: "1",
+              view: "front",
+              box: [0, 0, 1000, 1000],
+              image: await fixture(...rect),
+            },
+          ],
+        },
+        token,
+        201,
+      );
+    }
+    const { items } = await call("/items");
+    assert.equal(items.length, products.length);
+    await call("/style-me", mood, other, 422);
+    for (const item of items) {
+      const image = await fetch(item.views[0].url);
+      assert.ok(image.ok && (await image.arrayBuffer()).byteLength > 0);
+    }
+    for (const count of [1, 2]) {
+      const advice = count === 2;
+      const { looks, tips } = await call("/style-me", { ...mood, advice });
+      console.log("Gemini suggestions", looks.length);
+      assert.ok(looks.length >= count && looks.length <= 4);
+      assert.equal(
+        new Set(looks.map((g) => JSON.stringify([...g].sort()))).size,
+        looks.length,
+      );
+      for (const [index, group] of looks.entries()) {
+        assert.ok(
+          group.length >= 2 &&
+            group.every((id) => items.some((p) => p.id === id)),
+        );
+        if (advice) assert.ok(tips[index]?.trim());
+      }
+      if (count === 1)
+        await call("/try-on/photo", {
+          photo: await fixture(927, 207, 191, 429),
+        });
+      const groups = looks.slice(0, count);
+      const ids = [...new Set(groups.flat())];
+      const id = randomUUID();
+      const request = { id, ids, count, curated: { ...mood, looks: groups } };
+      let session = await call("/try-on/start", request);
+      assert.equal((await call("/try-on/start", request)).id, id);
+      for (
+        let i = 0;
+        i < 50 && ["queued", "running"].includes(session.state);
+        i++
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        session = (await call("/try-on")).sessions.find((job) => job.id === id);
+      }
+      assert.equal(session.state, "ready");
+      assert.equal(session.title, "Brunch · Chic");
+      assert.deepEqual(
+        session.looks.map((look) => look.itemIds),
+        groups,
+      );
+      for (const look of session.looks) {
+        const result = await fetch(look.url);
+        assert.ok(result.ok);
+        const meta = await sharp(
+          Buffer.from(await result.arrayBuffer()),
+        ).metadata();
+        assert.equal(meta.format, "jpeg");
+      }
+      await call("/try-on/favorite", { id, index: 0, favorite: false });
+      assert.equal(
+        (await call("/try-on")).sessions.find((job) => job.id === id).looks[0]
+          .favorite,
+        false,
+      );
+      console.log("Verified exact generated groups", count);
+    }
+    assert.deepEqual((await call("/try-on", undefined, other)).sessions, []);
+    return;
+  }
   const photo = await fixture(495, 181, 220, 326);
   const image = await fixture(43, 569, 56, 73);
   await call(

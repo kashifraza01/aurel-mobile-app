@@ -21,6 +21,8 @@ For the current deployment, run `node --env-file=.env.local backend/configure-cl
 
 ## Style Me
 
+For a live integration check, set `STYLE_ME_BOARD` to the 1795 × 876 Style-Me Try-On-14 sample PNG and run `node --env-file=.env.local backend/smoke.mjs --try-on --style-me`. Use a test project with verification disabled and the worker URL configured for that project. The check creates temporary accounts, imports six sample pieces, checks both suggestion modes, then verifies the saved item IDs, images and bookmarks for one- and two-look sessions. It sends sample crops to the configured providers, consumes AI quota and removes the test data on exit.
+
 Deploy the updated `closet` function for authenticated `POST /style-me`. It accepts `occasion`, `vibe` and optional boolean `advice`. Gemini receives the caller's wardrobe names, categories and colors with temporary indices. The endpoint returns up to four distinct ID groups in `looks` with corresponding `tips`. Occasion artwork ships in the app bundle.
 
 For confirmed selections, `POST /try-on/start` accepts `curated: { occasion, vibe, looks }` with one or two groups of two to five IDs. Send the unique union as `ids` and the group count as `count`. The server verifies ownership, loads the exact references in group order and queues the regular worker. No new migration is required. Without `curated`, the existing two- or three-look planner still applies.

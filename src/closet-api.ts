@@ -49,6 +49,10 @@ export async function request<T>(
       },
     );
     if (response.status === 401) throw new Expired();
+    if (response.status === 404 && path === "/style-me")
+      throw new ImportError(
+        "Style Me isn’t available on this server yet. Your closet is still available.",
+      );
     if (response.status === 503)
       throw new ImportError(
         "Your wardrobe is temporarily unavailable. Please retry in a moment.",

@@ -25,6 +25,7 @@ import { useCloset } from "@/use-closet";
 import { useSelection } from "@/wardrobe/selection";
 import { lookProducts, productName } from "@/wardrobe/products";
 import { Collage } from "@/style-me/collage";
+import { styleAction } from "@/style-me/action";
 import { s } from "@/try-on/views";
 
 const occasions = [
@@ -42,7 +43,7 @@ const occasions = [
   ["Picnic", require("@/assets/style-me/picnic.jpg")],
 ] as const;
 const vibes = ["Relaxed", "Chic", "Minimal", "Bold", "Elegant"];
-type Suggestions = { looks: string[][]; tips: string[] };
+type Suggestions = { looks: string[][]; tips?: string[] };
 
 export default function StyleMe() {
   const { top, width, available } = useFrame();
@@ -75,9 +76,16 @@ export default function StyleMe() {
       });
       return () => {
         handler.remove();
-        if (pending.current) reset();
       };
     }, [data, reset]),
+  );
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        if (pending.current) reset();
+      },
+      [reset],
+    ),
   );
   async function suggest() {
     if (!token || pending.current) return;
@@ -93,6 +101,20 @@ export default function StyleMe() {
         { occasion, vibe, advice },
       );
       if (!controller.signal.aborted) {
+        if (
+          !Array.isArray(result?.looks) ||
+          !result.looks.length ||
+          result.looks.some(
+            (group) =>
+              !Array.isArray(group) ||
+              group.length < 2 ||
+              group.some((id) => typeof id !== "string"),
+          )
+        ) {
+          throw new ImportError(
+            "No outfits came back. Try another vibe or occasion.",
+          );
+        }
         setData(result);
         select([]);
       }
@@ -116,7 +138,6 @@ export default function StyleMe() {
   const stale = data?.looks.some(
     (group) => lookProducts(closet.items, group).length !== group.length,
   );
-  const hasError = closet.error || !!error;
   const cardWidth = (width - 46) / 2;
   const tile = (width - 62) / 4;
   function confirm() {
@@ -127,20 +148,37 @@ export default function StyleMe() {
       params: { review: String(Date.now()) },
     });
   }
-  const label = data
-    ? stale
-      ? "Refresh suggestions"
-      : selected.length
-        ? (curated ? "Update try-on with " : "Add ") +
-          selected.length +
-          (selected.length === 1 ? " look" : " looks") +
-          (curated ? "" : " to try-on")
-        : "Select 1–2 looks"
-    : closet.error
-      ? "Retry loading closet"
-      : short && !closet.loading
-        ? "Open closet"
-        : "Style me for " + occasion;
+  const action = styleAction({
+    ready,
+    busy,
+    short,
+    occasion,
+    loading: closet.loading,
+    closetError: closet.error,
+    stale: !!stale,
+    results: !!data,
+    selected: selected.length,
+    updating: !!curated,
+  });
+  const disabled = action.kind === "wait" || action.kind === "select";
+  const extra = occasions.slice(8).find(([name]) => name === occasion);
+  const visibleOccasions = expanded
+    ? occasions
+    : extra
+      ? [...occasions.slice(0, 7), extra]
+      : occasions.slice(0, 8);
+  function statusMessage() {
+    if (action.kind === "wait") return "";
+    if (closet.error) return "Couldn’t refresh your closet.";
+    if (short) return "Add at least two pieces to get styled.";
+    if (error) return error;
+    if (stale) return "Your closet changed. Refresh these looks.";
+    if (!data) return "";
+    if (selected.length === 2 && data.looks.length > 2)
+      return "Two looks selected. Deselect one to change it.";
+    return selected.length + " of " + data.looks.length + " looks selected";
+  }
+  const message = statusMessage();
   return (
     <Frame>
       <View style={{ paddingTop: top, flex: 1 }}>
@@ -172,6 +210,7 @@ export default function StyleMe() {
         </View>
         <ScrollView
           key={data ? "results" : "mood"}
+          style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 10 }}
         >
@@ -258,7 +297,12 @@ export default function StyleMe() {
                     style={[s.row, { gap: 3 }]}
                     onPress={() => expand(!expanded)}
                   >
-                    <Text style={styles.small}>
+                    <Text
+                      style={[
+                        styles.small,
+                        { fontFamily: "AurelBold", color: c.olive },
+                      ]}
+                    >
                       {expanded ? "Show less" : "See all"}
                     </Text>
                     <ChevronRight size={16} color={c.ink} />
@@ -272,50 +316,48 @@ export default function StyleMe() {
                     rowGap: 12,
                   }}
                 >
-                  {occasions
-                    .slice(0, expanded ? 12 : 8)
-                    .map(([name, asset]) => {
-                      const active = occasion === name;
-                      return (
-                        <Pressable
-                          key={name}
-                          accessibilityRole="radio"
-                          accessibilityState={{ checked: active }}
-                          disabled={busy}
-                          onPress={() => {
-                            setOccasion(name);
-                            setError("");
+                  {visibleOccasions.map(([name, asset]) => {
+                    const active = occasion === name;
+                    return (
+                      <Pressable
+                        key={name}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: active }}
+                        disabled={busy}
+                        onPress={() => {
+                          setOccasion(name);
+                          setError("");
+                        }}
+                        style={[
+                          styles.tile,
+                          { width: tile },
+                          active && styles.active,
+                        ]}
+                      >
+                        <Image
+                          source={asset}
+                          style={{
+                            width: "100%",
+                            aspectRatio: 1,
+                            borderRadius: 8,
                           }}
+                        />
+                        <Text
                           style={[
-                            styles.tile,
-                            { width: tile },
-                            active && styles.active,
+                            styles.small,
+                            {
+                              paddingVertical: 6,
+                              textAlign: "center",
+                              fontSize: width < 370 ? 11 : 13,
+                            },
+                            active && styles.light,
                           ]}
                         >
-                          <Image
-                            source={asset}
-                            style={{
-                              width: "100%",
-                              aspectRatio: 1,
-                              borderRadius: 8,
-                            }}
-                          />
-                          <Text
-                            style={[
-                              styles.small,
-                              {
-                                paddingVertical: 6,
-                                textAlign: "center",
-                                fontSize: width < 370 ? 11 : 13,
-                              },
-                              active && styles.light,
-                            ]}
-                          >
-                            {name}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
+                          {name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
                 <View style={[styles.switch, { marginTop: 16 }]}>
                   {["Virtual try-on", "AI Stylist"].map((name, i) => (
@@ -324,7 +366,10 @@ export default function StyleMe() {
                       accessibilityRole="radio"
                       accessibilityState={{ checked: advice === !!i }}
                       disabled={busy}
-                      onPress={() => setAdvice(!!i)}
+                      onPress={() => {
+                        setAdvice(!!i);
+                        setError("");
+                      }}
                       style={[styles.mode, advice === !!i && styles.active]}
                     >
                       <Text
@@ -398,7 +443,7 @@ export default function StyleMe() {
                       >
                         <Collage pieces={pieces} />
                       </View>
-                      {advice && data.tips[i] && (
+                      {advice && data.tips?.[i] && (
                         <Text
                           style={[
                             s.copy,
@@ -420,72 +465,58 @@ export default function StyleMe() {
         </ScrollView>
         <View
           style={{
-            paddingHorizontal: 24,
+            backgroundColor: c.cream,
+            borderTopWidth: 1,
+            borderTopColor: c.line,
+            paddingHorizontal: 20,
             paddingBottom: 10,
-            paddingTop: 5,
+            paddingTop: 10,
             gap: 8,
           }}
         >
-          {(hasError || stale || data || (!closet.loading && short)) && (
+          {!!message && (
             <Text
               accessibilityLiveRegion="polite"
               style={[s.copy, { textAlign: "center", fontSize: 14 }]}
             >
-              {closet.error
-                ? "Couldn’t refresh your closet."
-                : error ||
-                  (stale
-                    ? "Your closet changed. Refresh these looks."
-                    : data
-                      ? selected.length +
-                        " of " +
-                        data.looks.length +
-                        " looks selected"
-                      : "Add at least two pieces to get styled.")}
+              {message}
             </Text>
           )}
           <Pressable
             accessibilityRole="button"
-            disabled={
-              busy ||
-              !ready ||
-              closet.loading ||
-              !!(data && !stale && !selected.length && !closet.error)
-            }
+            accessibilityLabel={action.label}
+            accessibilityState={{ disabled, busy: action.kind === "wait" }}
+            disabled={disabled}
             onPress={() => {
-              if (closet.error) closet.refresh();
-              else if (short) router.navigate("/closet");
-              else if (!data || stale) void suggest();
-              else confirm();
+              switch (action.kind) {
+                case "retry":
+                  return closet.refresh();
+                case "closet":
+                  return router.navigate("/closet");
+                case "suggest":
+                  return void suggest();
+                case "confirm":
+                  return confirm();
+              }
             }}
-            style={({ pressed }) => [
-              styles.action,
-              {
-                opacity:
-                  pressed || busy || !!(data && !selected.length && !stale)
-                    ? 0.65
-                    : 1,
-              },
-            ]}
+            android_ripple={{ color: "#FFFFFF29" }}
+            style={[styles.action, disabled && styles.inactive]}
           >
-            {busy || closet.loading ? (
-              <ActivityIndicator color={c.white} />
-            ) : (
-              <>
-                {!data && <Sparkles size={18} color={c.white} />}
-                <Text
-                  style={{
-                    fontFamily: "AurelBold",
-                    color: c.white,
-                    fontSize: 15,
-                    flexShrink: 1,
-                  }}
-                >
-                  {label}
-                </Text>
-                <ArrowRight size={20} color={c.white} />
-              </>
+            {action.kind === "wait" && <ActivityIndicator color={c.white} />}
+            {action.kind === "suggest" && (
+              <Sparkles size={18} color={c.white} />
             )}
+            <Text
+              style={{
+                fontFamily: "AurelBold",
+                color: c.white,
+                fontSize: 15,
+                flexShrink: 1,
+              }}
+            >
+              {action.label}
+            </Text>
+            {!disabled && <ArrowRight size={20} color={c.white} />}
           </Pressable>
         </View>
       </View>
@@ -496,9 +527,10 @@ const styles = StyleSheet.create({
   heading: { fontFamily: "AurelSerif", fontSize: 25, color: c.ink },
   chip: {
     borderWidth: 1,
-    borderColor: "#CCBFAD",
+    borderColor: c.taupe,
+    backgroundColor: c.white,
     borderRadius: 24,
-    minHeight: 34,
+    minHeight: 40,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -514,22 +546,26 @@ const styles = StyleSheet.create({
   switch: {
     borderRadius: 25,
     borderWidth: 1,
-    borderColor: "#CCBFAD",
+    borderColor: c.taupe,
+    backgroundColor: c.white,
     flexDirection: "row",
     padding: 3,
   },
   mode: {
     flex: 1,
     borderRadius: 25,
-    minHeight: 33,
+    minHeight: 40,
     alignItems: "center",
     justifyContent: "center",
   },
   active: { backgroundColor: c.olive, borderColor: c.olive },
+  inactive: { backgroundColor: c.muted },
   action: {
     backgroundColor: c.olive,
     borderRadius: 28,
-    minHeight: 46,
+    minHeight: 50,
+    paddingVertical: 10,
+    overflow: "hidden",
     flexDirection: "row",
     gap: 10,
     paddingHorizontal: 16,
