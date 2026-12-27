@@ -62,7 +62,7 @@ function Field({
   );
 }
 
-const policies = {
+export const policies = {
   "Terms of Service":
     "Use your own account and keep your password private. Use AUREL for your personal wardrobe. Only submit information you have permission to share.",
   "Privacy Policy":

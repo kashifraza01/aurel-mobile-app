@@ -5,6 +5,7 @@ import {
   profile,
   restoreToken,
   type Profile,
+  type Settings,
 } from "./auth";
 import {
   createContext,
@@ -15,6 +16,8 @@ import {
   type PropsWithChildren,
 } from "react";
 import { View, useWindowDimensions } from "react-native";
+import { Image } from "expo-image";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export const looks = [
@@ -81,9 +84,15 @@ function useProfile() {
     setEditing(false);
     setSession(null);
     setChoices(initial);
+    setClosetRevision(0);
     setFailed(false);
     if (token) void emailAuth("sign-out", {}, token).catch(() => {});
-    await keep(null).catch(() => setFailed(true));
+    await Promise.allSettled([
+      keep(null).catch(() => setFailed(true)),
+      AsyncStorage.removeItem("aurel.try-on.pending." + session?.user.email),
+      Image.clearMemoryCache(),
+      Image.clearDiskCache(),
+    ]);
   }
   function reload() {
     setLoading(true);
@@ -101,10 +110,15 @@ function useProfile() {
       };
     });
   }
-  async function save(values: Preferences) {
+  async function save(
+    values: Preferences,
+    changes?: { name?: string; settings?: Settings },
+  ) {
     if (!session) throw new Expired();
     try {
-      const user = await profile(session.token, values);
+      const user = await profile(session.token, values, changes);
+      if (changes && !user.settings)
+        throw new Error("Profile update unavailable.");
       setEditing(false);
       setChoices(user.preferences ?? values);
       setSession((current) =>

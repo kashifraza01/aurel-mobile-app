@@ -9,6 +9,7 @@ import {
   type PropsWithChildren,
 } from "react";
 import type { Product } from "@/closet-api";
+import type { Library } from "@/try-on/use-try-on";
 import { View } from "react-native";
 import { DeletionNotice } from "./deletion-notice";
 
@@ -19,6 +20,7 @@ const empty: Lists = { favorites: [], selected: [] };
 function useLists(account: string, onDelete: (count: number) => void) {
   const key = "aurel.closet." + account;
   const [items, updateItems] = useState<Product[]>([]);
+  const [library, setLibrary] = useState<Library>();
   const [lists, setLists] = useState<Lists | null>(null);
   const deleted = useRef(new Set<string>());
   // A refresh started before a deletion may complete after it.
@@ -109,6 +111,8 @@ function useLists(account: string, onDelete: (count: number) => void) {
   const selected = selectionIds(lists?.selected ?? [], curated);
   const outfit = selected.flatMap((id) => byId.get(id) ?? []);
   return {
+    library,
+    setLibrary,
     items,
     forget,
     setItems,

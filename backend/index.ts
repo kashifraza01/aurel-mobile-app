@@ -218,25 +218,52 @@ export default async function handler(req: Request): Promise<Response> {
       return await issue(authorization.slice(7), body.challenge);
     if (path !== "/me" || !["GET", "PUT"].includes(method))
       return json(null, 404);
-    if (method === "PUT" && !valid(body)) return json(null, 400);
+    const { settings, name, ...choices } = body ?? {};
+    if (
+      method === "PUT" &&
+      (!valid(choices) ||
+        (name !== undefined &&
+          (typeof name !== "string" || !name.trim() || name.length > 100)) ||
+        (settings !== undefined &&
+          (!settings ||
+            Object.keys(settings).length !== 4 ||
+            typeof settings.notifications !== "boolean" ||
+            typeof settings.autoSave !== "boolean" ||
+            typeof settings.showPhoto !== "boolean" ||
+            typeof settings.location !== "string" ||
+            settings.location.length > 100)))
+    )
+      return json(null, 400);
     const fields = {
       email: user.email,
-      name: user.name || user.email,
-      ...(method === "PUT" ? { preferences: body } : {}),
+      name: name?.trim() || user.name || user.email,
+      ...(method === "PUT" ? { preferences: { ...choices, settings } } : {}),
     };
     const [profile] = await db
       .insert(profiles)
       .values({ userId: user.id, ...fields })
       .onConflictDoUpdate({
         target: profiles.userId,
-        set: { ...fields, updatedAt: sql`now()` },
+        set: {
+          email: fields.email,
+          ...(name ? { name: fields.name } : {}),
+          ...(method === "PUT"
+            ? {
+                preferences: sql`coalesce(${profiles.preferences}, '{}'::jsonb) || excluded.preferences`,
+              }
+            : {}),
+          updatedAt: sql`now()`,
+        },
       })
       .returning({
         name: profiles.name,
         email: profiles.email,
         preferences: profiles.preferences,
       });
-    return json(profile);
+    if (!profile.preferences) return json(profile);
+    const { settings: savedSettings, ...preferences } =
+      profile.preferences as Record<string, unknown>;
+    return json({ ...profile, preferences, settings: savedSettings });
   } catch {
     return json(null, 503);
   }

@@ -70,11 +70,14 @@ export default function TryOn() {
   }, [page, t.error]);
   const back = useCallback(() => {
     if (busy) return true;
-    if (page === "setup") router.navigate("/closet");
+    if (t.returnProfile) {
+      t.finishPhoto();
+      router.navigate("/profile");
+    } else if (page === "setup") router.navigate("/closet");
     else if (page === "session" && t.fromHistory) go("history");
     else go("setup");
     return true;
-  }, [busy, page, t.fromHistory, go]);
+  }, [busy, page, t, go]);
   useFocusEffect(
     useCallback(() => {
       const listener = BackHandler.addEventListener("hardwareBackPress", back);
@@ -542,7 +545,10 @@ export default function TryOn() {
                     <Check color={c.olive} size={18} />
                     <Text style={s.copy}>Full body detected</Text>
                   </View>
-                  <Button label="CONTINUE" press={() => go("setup")} />
+                  <Button
+                    label={t.returnProfile ? "Return to profile" : "CONTINUE"}
+                    press={() => (t.returnProfile ? back() : go("setup"))}
+                  />
                 </>
               ) : (
                 <>

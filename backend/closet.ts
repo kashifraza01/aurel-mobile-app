@@ -1274,7 +1274,10 @@ async function tryOn(owner: string, path: string, body?: TryBody) {
       if (found.length !== body.ids.length)
         fail("A piece was deleted. Refresh your selection.", 409);
       const added = await tx.execute(
-        sql`insert into tryon_sessions(id,owner_id,photo,plans,state,ticket) select ${body.id},owner_id,photo,${JSON.stringify(plans)}::jsonb,'queued',${ticket} from tryon_photos where owner_id=${owner} and photo=${profile.photo} on conflict do nothing returning id`,
+        sql`insert into tryon_sessions(id,owner_id,photo,plans,state,ticket,favorites)
+          select ${body.id},owner_id,photo,${JSON.stringify(plans)}::jsonb,'queued',${ticket},
+            array_fill(coalesce((select preferences->'settings'->>'autoSave' from wardrobe_profiles where user_id=${owner})::boolean,true),array[3])
+          from tryon_photos where owner_id=${owner} and photo=${profile.photo} on conflict do nothing returning id`,
       );
       if (!added.length) fail("Refresh to see your latest try-on.", 409);
     });
@@ -1311,6 +1314,38 @@ async function tryOn(owner: string, path: string, body?: TryBody) {
   return json(await present(await session()));
 }
 
+async function deleteAccount(owner: string) {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${owner}))`);
+    await tx.execute(
+      sql`select user_id from wardrobe_profiles where user_id=${owner} for update`,
+    );
+    const active = await tx.execute(
+      sql`select id from tryon_sessions where owner_id=${owner} and state in ('queued','running') and updated_at>now()-interval '2 minutes'`,
+    );
+    if (active.length) fail("Wait for your current try-on to finish.", 409);
+    const prefix = "s3://" + Bucket + "/";
+    await tx.execute(sql`insert into closet_pending_deletes(owner_id,object_key)
+      select ${owner},substring(v->>'url' from ${prefix.length + 1}::int) from closet_items, jsonb_array_elements(views) v where owner_id=${owner}
+      union select ${owner},photo from tryon_photos where owner_id=${owner}
+      union select ${owner},photo from tryon_sessions where owner_id=${owner}
+      union select ${owner},unnest(results) from tryon_sessions where owner_id=${owner}
+      on conflict do nothing`);
+    await tx.execute(sql`delete from wardrobe_profiles where user_id=${owner}`);
+    const response = await fetch(
+      env.AUTH_URL + "/admin/users/" + encodeURIComponent(owner),
+      {
+        method: "DELETE",
+        headers: { "x-api-key": env.AUTH_SECRET_KEY! },
+        signal: AbortSignal.timeout(10000),
+      },
+    );
+    if (!response.ok) fail("Couldn’t delete your account. Please retry.", 502);
+  });
+  await cleanLater(owner);
+  return json({ deleted: true });
+}
+
 export default async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS")
     return new Response(null, { status: 204, headers });
@@ -1331,7 +1366,8 @@ export default async function handler(req: Request): Promise<Response> {
           : "Account service unavailable.",
         r.status === 401 ? 401 : 503,
       );
-    const owner = (await r.json())?.user?.id;
+    const account = (await r.json())?.user;
+    const owner = account?.id;
     if (!owner) fail("Please log in again.", 401);
     const path = new URL(req.url).pathname;
     if (path === "/try-on" && req.method === "GET")
@@ -1348,6 +1384,11 @@ export default async function handler(req: Request): Promise<Response> {
       body = JSON.parse(raw);
     } catch {
       fail("Invalid request.");
+    }
+    if (path === "/account/delete") {
+      if (!account.email || body?.confirmEmail !== account.email)
+        fail("Type your sign-in email to confirm.");
+      return await deleteAccount(owner);
     }
     if (path === "/style-me") return await suggestLooks(owner, body);
     if (path.startsWith("/try-on/")) return await tryOn(owner, path, body);

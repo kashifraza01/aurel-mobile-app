@@ -10,7 +10,14 @@ const api = process.env.EXPO_PUBLIC_API_URL;
 const key = process.env.EXPO_PUBLIC_AUTH_PUBLISHABLE_KEY!;
 const native = Platform.OS !== "web";
 const sessionKey = "aurel.session";
+export type Settings = {
+  location: string;
+  notifications: boolean;
+  autoSave: boolean;
+  showPhoto: boolean;
+};
 export type Profile = {
+  settings?: Settings;
   name: string;
   email: string;
   preferences: Preferences | null;
@@ -72,6 +79,7 @@ export const requestReset = (email: string) =>
 export async function profile(
   token: string,
   values?: Preferences,
+  changes?: { name?: string; settings?: Settings },
 ): Promise<Profile> {
   const r = await send(api + "/me", {
     method: values ? "PUT" : "GET",
@@ -79,7 +87,7 @@ export async function profile(
       Authorization: "Bearer " + token,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(values),
+    body: values ? JSON.stringify({ ...values, ...changes }) : undefined,
   });
   if (r.status === 401)
     throw new Expired("Your session expired. Log in again.");

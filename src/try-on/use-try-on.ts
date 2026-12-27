@@ -9,6 +9,7 @@ import * as Sharing from "expo-sharing";
 import { request, prepare, ImportError } from "@/closet-api";
 import { Expired } from "@/auth";
 import { usePreferences } from "@/onboarding";
+import { useSelection } from "@/wardrobe/selection";
 
 import type { Curated } from "@/style-me/looks";
 export type Session = {
@@ -19,7 +20,7 @@ export type Session = {
   created: string;
   looks: { url: string; favorite: boolean; itemIds?: string[] }[];
 };
-type Library = { photo: string | null; sessions: Session[] };
+export type Library = { photo: string | null; sessions: Session[] };
 type Page = "setup" | "tips" | "source" | "check" | "history" | "session";
 const active = (s: Session) => s.state === "queued" || s.state === "running";
 
@@ -49,14 +50,20 @@ async function shareImage(url: string) {
   }
 }
 
-export function useTryOn() {
+export function useTryOn(profileMode = false) {
   const { token, logout, user } = usePreferences();
   const pendingKey = "aurel.try-on.pending." + user?.email;
-  const { style, review: reviewId } = useLocalSearchParams<{
+  const {
+    style,
+    review: reviewId,
+    profilePhoto,
+  } = useLocalSearchParams<{
+    profilePhoto?: string;
     style?: string;
     review?: string;
   }>();
-  const [library, setLibrary] = useState<Library>();
+  const { library, setLibrary } = useSelection();
+  const [returnProfile, setReturnProfile] = useState(false);
   const [page, setPage] = useState<Page>("setup");
   const [id, setId] = useState("");
   const [index, setIndex] = useState(0);
@@ -69,7 +76,7 @@ export function useTryOn() {
   const [confirmed, setConfirmed] = useState(false);
   const [fromHistory, setFromHistory] = useState(false);
   const pending = useRef<AbortController | null>(null);
-  const initial = useRef(true);
+  const initial = useRef(!profileMode);
   const retry = useRef<() => void>(() => {});
   const running = library?.sessions.find(active);
   const current = library?.sessions.find((s) => s.id === id);
@@ -94,12 +101,25 @@ export function useTryOn() {
   const lastReview = useRef<string | undefined>(undefined);
   useFocusEffect(
     useCallback(() => {
-      if (reviewId && lastReview.current !== reviewId) {
-        lastReview.current = reviewId;
+      const [stamp, sessionId] = reviewId?.split("@") ?? [];
+      const photo = Number(profilePhoto || 0) > Number(stamp || 0);
+      const key = photo ? profilePhoto : reviewId;
+      if (key && lastReview.current !== key) {
+        lastReview.current = key;
+        setReturnProfile(photo);
         initial.current = false;
-        go("setup");
+        if (
+          !photo &&
+          sessionId &&
+          library?.sessions.some((job) => job.id === sessionId)
+        ) {
+          setId(sessionId);
+          setIndex(0);
+          setFromHistory(true);
+          go("session");
+        } else go(photo ? "source" : "setup");
       }
-    }, [reviewId, go]),
+    }, [reviewId, profilePhoto, go, library]),
   );
   const api = useCallback(
     <T>(path: string, signal: AbortSignal, body?: unknown) =>
@@ -158,7 +178,7 @@ export function useTryOn() {
         clearTimeout(timer);
         controller.abort();
       };
-    }, [api, busy, logout, pendingKey, token]),
+    }, [api, busy, logout, pendingKey, token, setLibrary]),
   );
 
   async function run(
@@ -202,13 +222,13 @@ export function useTryOn() {
     [go],
   );
   useEffect(() => {
-    if (Platform.OS === "android")
+    if (!profileMode && Platform.OS === "android")
       void Picker.getPendingResultAsync()
         .then((r) => {
           if (r && "assets" in r && r.assets) review(r.assets[0]);
         })
         .catch(() => {});
-  }, [review]);
+  }, [review, profileMode]);
   function pick(camera: boolean) {
     return run(camera ? "Open camera" : "Open gallery", async () => {
       if (camera && Platform.OS !== "web") {
@@ -265,9 +285,9 @@ export function useTryOn() {
       open(session);
     });
   }
-  function favorite() {
-    if (!current) return;
-    const favorite = !current.looks[index].favorite;
+  function toggleFavorite(session: Session, index: number) {
+    const id = session.id;
+    const favorite = !session.looks[index].favorite;
     return run("Update favorite", async (signal) => {
       await api("/favorite", signal, { id, index, favorite });
       setLibrary(
@@ -311,7 +331,13 @@ export function useTryOn() {
     index,
     setIndex,
     generate,
-    favorite,
+    favorite: () => current && toggleFavorite(current, index),
+    toggleFavorite,
+    returnProfile,
+    finishPhoto: () => {
+      setReturnProfile(false);
+      go("setup");
+    },
     fromHistory,
     retry: () => (error ? retry.current() : retryRefresh?.()),
     share: () =>

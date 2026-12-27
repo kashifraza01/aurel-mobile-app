@@ -52,10 +52,12 @@ Under **Auth → Providers** enable **Google → Shared**. Add the function orig
 ## Sessions and preferences
 
 - CloudHike handles passwords. The app sends a bearer token to `GET /me` and `PUT /me`. Both resolve the user via CloudHike and synchronize their name and email. A null preferences field means onboarding is incomplete.
-- PUT accepts exactly three arrays named `styles`, `palette` and `occasions`. Empty arrays represent skipped steps. Keep the allowlists in sync with the onboarding choices.
+- PUT requires three arrays named `styles`, `palette` and `occasions`. Empty arrays represent skipped steps. The optional display `name` and `settings` (location, notifications, autoSave and showPhoto) persist in the existing profile row. Onboarding writes preserve settings. GET returns settings separately from the three preference arrays. The account email comes from Auth. Notifications store consent only. Auto-save defaults to true and controls bookmarks for new sessions.
 - Native Google sign-in returns to `/google`. The page trades the session for a single-use code tied to the app's verifier. The app redeems the code at `/exchange` within 90 seconds. Expired grants are removed on the next issuance. Native sessions use SecureStore. Web sessions live in memory and a full reload requires login.
 - The reset email opens `/reset` in the browser. After changing the password, return to the app and log in.
-- Removing a CloudHike Auth account does not automatically erase its wardrobe profile. Use the same verified user ID for both deletions.
+- Profile calls the closet function's authenticated `POST /account/delete` with `confirmEmail`. The verified session determines the owner. The function rejects active try-ons, queues private files for cleanup, deletes the wardrobe profile and its dependent records, and removes the Auth identity. Check `closet_pending_deletes` for storage failures after account deletion, since the deleted account cannot trigger another closet refresh.
+
+Run `node --env-file=.env.local backend/profile-smoke.mjs` against a test project for local handlers or add `--remote` to check deployed handlers. It creates a temporary account, verifies preferences and sign-in, then checks deletion and signed file cleanup.
 
 ## Integration test
 
