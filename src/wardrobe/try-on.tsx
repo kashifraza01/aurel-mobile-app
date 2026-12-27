@@ -49,7 +49,14 @@ export function ItemAction({
           fill={favorite && active ? colors.ink : "none"}
         />
         {full && (
-          <Text className="font-body text-cream text-[16px]">
+          <Text
+            className="font-body text-[16px]"
+            style={{
+              color: solid ? colors.cream : colors.ink,
+              flexShrink: 1,
+              textAlign: "center",
+            }}
+          >
             {active ? "Remove from Virtual Try-On" : "Add to Virtual Try-On"}
           </Text>
         )}

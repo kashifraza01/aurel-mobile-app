@@ -2,6 +2,7 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { cropRect } from "./crop";
 import { Expired } from "./auth";
+import { serviceRequest } from "./service-request";
 
 export type Details = { name: string; category: string; color: string };
 export type Detection = Details & {
@@ -11,6 +12,7 @@ export type Detection = Details & {
 };
 export type Product = Details & {
   id: string;
+  outfitId?: string;
   views: { view: string; url: string; box: number[] }[];
 };
 export type Upload = Detection & { image: string };
@@ -34,20 +36,27 @@ export async function request<T>(
   signal.addEventListener("abort", stop);
   const timer = setTimeout(stop, path === "/generate" ? 235000 : 45000);
   try {
-    const response = await fetch(process.env.EXPO_PUBLIC_CLOSET_URL + path, {
-      method: body ? "POST" : "GET",
-      signal: controller.signal,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + token,
+    const response = await serviceRequest(
+      process.env.EXPO_PUBLIC_CLOSET_URL + path,
+      {
+        method: body ? "POST" : "GET",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        body: body ? JSON.stringify(body) : undefined,
       },
-      body: body ? JSON.stringify(body) : undefined,
-    });
+    );
     if (response.status === 401) throw new Expired();
+    if (response.status === 503)
+      throw new ImportError(
+        "Your wardrobe is temporarily unavailable. Please retry in a moment.",
+      );
     const result = await response.json();
     if (!response.ok)
       throw new ImportError(
-        result.message || "Please try again.",
+        result?.message || "Please try again.",
         response.status === 422,
       );
     return result;
@@ -75,7 +84,20 @@ export const saveItems = (
   id: string,
   items: Upload[],
   manual: boolean,
-) => request<{ count: number }>("/items", token, signal, { id, items, manual });
+  outfitId: string,
+) =>
+  request<{ count: number }>("/items", token, signal, {
+    id,
+    items,
+    manual,
+    outfitId,
+  });
+
+export const deletePieces = (
+  token: string,
+  signal: AbortSignal,
+  ids: string[],
+) => request<{ removed: string[] }>("/items/delete", token, signal, { ids });
 
 export async function prepare(asset: ImagePickerAsset) {
   const context = ImageManipulator.manipulate(asset.uri);

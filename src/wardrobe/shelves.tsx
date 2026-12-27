@@ -21,10 +21,70 @@ export function Shelves({ items, width, height, onSelect }: Props) {
   );
   const list = useRef<ComponentRef<typeof FlatList<number>>>(null);
   const reduced = useReducedMotion();
+  function shelf(page: number) {
+    return (
+      <View style={{ width, height }}>
+        {items.slice(page * 9, page * 9 + 9).map((product, i) => {
+          const uri = photo(product, "front");
+          const row = Math.floor(i / 3);
+          return (
+            <Pressable
+              key={product.id}
+              accessibilityLabel={productName(product)}
+              accessibilityRole="button"
+              onPress={() => onSelect(page * 9 + i)}
+              className="active:opacity-75"
+              style={{
+                position: "absolute",
+                top: height * (levels[row] - 0.234),
+                left: width * (0.04 + (i % 3) * 0.311),
+                width: width * 0.297,
+                height: height * 0.24,
+              }}
+            >
+              <View style={styles.shadow} />
+              <Piece key={uri} uri={uri} align="bottom" />
+            </Pressable>
+          );
+        })}
+        {pages.length > 1 && (
+          <View style={styles.bar}>
+            {[-1, 1].map((dir) => {
+              const Arrow = dir < 0 ? ChevronLeft : ChevronRight;
+              const disabled = page + dir < 0 || page + dir >= pages.length;
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    dir < 0 ? "Previous shelves" : "Next shelves"
+                  }
+                  disabled={disabled}
+                  key={dir}
+                  onPress={() =>
+                    list.current?.scrollToIndex({
+                      index: page + dir,
+                      animated: !reduced,
+                    })
+                  }
+                  style={[styles.arrow, { opacity: disabled ? 0.3 : 1 }]}
+                >
+                  <Arrow size={20} color={colors.ink} />
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </View>
+    );
+  }
+  // Avoid a nested virtualized list and its measurement pass for one shelf.
+  if (pages.length === 1) return shelf(0);
   return (
     <FlatList
       ref={list}
       data={pages}
+      style={{ width, height, flexGrow: 0 }}
+      removeClippedSubviews={false}
       horizontal
       pagingEnabled
       initialNumToRender={1}
@@ -37,60 +97,7 @@ export function Shelves({ items, width, height, onSelect }: Props) {
         offset: index * width,
         index,
       })}
-      renderItem={({ item: page }) => (
-        <View style={{ width, height }}>
-          {items.slice(page * 9, page * 9 + 9).map((product, i) => {
-            const uri = photo(product, "front");
-            const row = Math.floor(i / 3);
-            return (
-              <Pressable
-                key={product.id}
-                accessibilityLabel={productName(product)}
-                accessibilityRole="button"
-                onPress={() => onSelect(page * 9 + i)}
-                style={({ pressed }) => ({
-                  position: "absolute",
-                  top: height * (levels[row] - 0.234),
-                  left: width * (0.04 + (i % 3) * 0.311),
-                  width: width * 0.297,
-                  height: height * 0.24,
-                  opacity: pressed ? 0.75 : 1,
-                })}
-              >
-                <View style={styles.shadow} />
-                <Piece key={uri} uri={uri} align="bottom" />
-              </Pressable>
-            );
-          })}
-          {pages.length > 1 && (
-            <View style={styles.bar}>
-              {[-1, 1].map((dir) => {
-                const Arrow = dir < 0 ? ChevronLeft : ChevronRight;
-                const disabled = page + dir < 0 || page + dir >= pages.length;
-                return (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      dir < 0 ? "Previous shelves" : "Next shelves"
-                    }
-                    disabled={disabled}
-                    key={dir}
-                    onPress={() =>
-                      list.current?.scrollToIndex({
-                        index: page + dir,
-                        animated: !reduced,
-                      })
-                    }
-                    style={[styles.arrow, { opacity: disabled ? 0.3 : 1 }]}
-                  >
-                    <Arrow size={20} color={colors.ink} />
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-        </View>
-      )}
+      renderItem={({ item }) => shelf(item)}
     />
   );
 }

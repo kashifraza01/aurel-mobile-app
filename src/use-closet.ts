@@ -7,14 +7,14 @@ import { usePreferences } from "./onboarding";
 
 // Reissue signed URLs on focus or after an import, keeping the current
 // collection visible during a refresh.
-export function useCloset() {
+export function useCloset(enabled = true) {
   const { token, logout, closetRevision, refreshCloset } = usePreferences();
   const { items, setItems } = useSelection();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   useFocusEffect(
     useCallback(() => {
-      if (!token) return;
+      if (!token || !enabled) return;
       const controller = new AbortController();
       const { signal } = controller;
       setLoading(true);
@@ -32,7 +32,7 @@ export function useCloset() {
           if (!signal.aborted) setLoading(false);
         });
       return () => controller.abort();
-    }, [token, closetRevision, logout, setItems]),
+    }, [token, closetRevision, logout, setItems, enabled]),
   );
   return { items, loading, error, refresh: refreshCloset };
 }

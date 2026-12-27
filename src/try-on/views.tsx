@@ -29,6 +29,10 @@ import {
   X,
 } from "lucide-react-native";
 import { colors as c } from "@/design-system";
+import { ZoomTarget } from "@/image-zoom";
+import type { useCloset } from "@/use-closet";
+import { Piece } from "@/wardrobe/piece";
+import { lookProducts, photo, productName } from "@/wardrobe/products";
 import type { Session } from "./use-try-on";
 
 export const s = StyleSheet.create({
@@ -102,33 +106,38 @@ export function Button({
   disabled?: boolean;
   style?: ViewStyle;
 }) {
-  const color = disabled ? c.taupe : outline ? c.ink : c.white;
+  const color = disabled ? c.muted : outline ? c.ink : c.cream;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={press}
-      style={({ pressed }) => [
+      className="active:opacity-80"
+      style={[
         s.row,
         {
-          opacity: pressed ? 0.75 : 1,
+          alignSelf: "stretch",
+          paddingVertical: 9,
           justifyContent: "center",
           minHeight: 46,
           borderRadius: 11,
           borderWidth: outline ? 1 : 0,
-          borderColor: "#C8B9A4",
-          backgroundColor: disabled
-            ? "#E1D6C6"
-            : outline
-              ? "transparent"
-              : c.olive,
+          borderColor: "#AD9F88",
+          backgroundColor: disabled ? "#E1D6C6" : outline ? c.cream : c.olive,
           paddingHorizontal: 6,
         },
         style,
       ]}
     >
-      {Icon && <Icon color={color} size={21} strokeWidth={1.6} />}
+      {Icon && (
+        <Icon
+          color={color}
+          size={20}
+          strokeWidth={1.7}
+          fill={Icon === Bookmark && label === "Saved" ? color : "none"}
+        />
+      )}
       <Text
         adjustsFontSizeToFit
         minimumFontScale={0.85}
@@ -223,7 +232,11 @@ export function Portrait({
           }}
         />
       ))}
-      {scan && <Scan height={height} />}
+      {scan ? (
+        <Scan height={height} />
+      ) : (
+        <ZoomTarget uri={uri} label="Photo preview" />
+      )}
     </View>
   );
 }
@@ -292,7 +305,55 @@ export function Progress({
     </View>
   );
 }
+type Closet = ReturnType<typeof useCloset>;
+
+function LookPieces({ closet, ids }: { closet: Closet; ids: string[] }) {
+  const pieces = lookProducts(closet.items, ids);
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={s.label}>IN THIS LOOK</Text>
+      {pieces.length > 0 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 10 }}
+        >
+          {pieces.map((item) => {
+            const uri = photo(item, "front");
+            const name = productName(item);
+            return (
+              <View key={item.id} style={{ width: 84, gap: 4 }}>
+                <View style={[s.panel, { height: 88 }]}>
+                  <Piece key={uri} uri={uri} />
+                  <ZoomTarget uri={uri} label={name} />
+                </View>
+                <Text
+                  numberOfLines={2}
+                  style={[s.copy, { fontSize: 13, lineHeight: 16 }]}
+                >
+                  {name}
+                </Text>
+              </View>
+            );
+          })}
+        </ScrollView>
+      )}
+      {closet.error ? (
+        <Button outline label="Retry loading pieces" press={closet.refresh} />
+      ) : (
+        !pieces.length &&
+        (closet.loading ? (
+          <ActivityIndicator color={c.olive} />
+        ) : (
+          <Text style={s.copy}>These pieces are no longer in your closet.</Text>
+        ))
+      )}
+    </View>
+  );
+}
+
 export function Carousel({
+  closet,
   session,
   index,
   setIndex,
@@ -300,6 +361,7 @@ export function Carousel({
   favorite,
   share,
 }: {
+  closet: Closet;
   session: Session;
   index: number;
   setIndex: (i: number) => void;
@@ -317,97 +379,175 @@ export function Carousel({
     setIndex((i + looks.length) % looks.length);
   }
   const saved = looks[index]?.favorite;
+  const ids = looks[index]?.itemIds;
+  const rail = !!session.title && looks.length > 1;
+  const thumbnails = looks.map((l, i) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={"Show look " + (i + 1)}
+      accessibilityState={{ selected: index === i }}
+      key={i}
+      style={[
+        s.thumb,
+        {
+          flex: 1,
+          height: rail ? undefined : Math.min(155, width * 0.41),
+          borderColor: index === i ? c.olive : "transparent",
+        },
+      ]}
+      onPress={() => select(i)}
+    >
+      <Image
+        source={l.url}
+        contentFit="contain"
+        cachePolicy="memory"
+        style={StyleSheet.absoluteFill}
+      />
+    </Pressable>
+  ));
   return (
     <View style={{ gap: 16 }}>
-      <View
-        style={[s.panel, { height }]}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      >
-        {!!width && (
-          <ScrollView
-            ref={scroll}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            style={StyleSheet.absoluteFill}
-            onMomentumScrollEnd={(e) =>
-              select(Math.round(e.nativeEvent.contentOffset.x / width))
-            }
+      {session.title && (
+        <View style={{ alignItems: "center" }}>
+          <Text
+            style={[
+              s.title,
+              { fontFamily: "AurelItalic", textAlign: "center" },
+            ]}
           >
-            {looks.map((look, i) => (
-              <Image
-                key={i}
-                source={look.url}
-                cachePolicy="memory"
-                style={{ width, height }}
-                contentFit="contain"
-                accessibilityLabel={"Look " + (i + 1)}
-              />
-            ))}
-          </ScrollView>
-        )}
-        {looks.length > 1 &&
-          ([ChevronLeft, ChevronRight] as const).map((Icon, i) => (
-            <Pressable
-              key={i}
-              accessibilityLabel={i ? "Next look" : "Previous look"}
-              accessibilityRole="button"
-              hitSlop={6}
-              style={[
-                s.round,
-                { position: "absolute", ...(i ? { right: 10 } : { left: 10 }) },
-              ]}
-              onPress={() => select(index + (i ? 1 : -1))}
-            >
-              <Icon color={c.ink} size={22} />
-            </Pressable>
-          ))}
-        <View style={[s.pill, { position: "absolute", right: 10, bottom: 14 }]}>
-          <Text style={[s.copy, { fontSize: 13 }]}>
-            {index + 1} of {looks.length}
+            {session.title}
+          </Text>
+          <Text style={s.copy}>
+            AI try-on results ({index + 1} of {looks.length})
           </Text>
         </View>
-      </View>
-      <View style={s.row}>
-        {looks.map((l, i) => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={"Show look " + (i + 1)}
-            accessibilityState={{ selected: index === i }}
-            key={i}
-            style={[
-              s.thumb,
-              {
-                flex: 1,
-                height: Math.min(155, width * 0.41),
-                borderColor: index === i ? c.olive : "transparent",
-              },
-            ]}
-            onPress={() => select(i)}
-          >
-            <Image
-              source={l.url}
-              cachePolicy="memory"
+      )}
+      <View
+        style={rail ? [s.row, { alignItems: "stretch", height }] : undefined}
+      >
+        <View
+          style={[s.panel, { height }, rail && { flex: 1 }]}
+          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        >
+          {!!width && (
+            <ScrollView
+              ref={scroll}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
               style={StyleSheet.absoluteFill}
-            />
-          </Pressable>
-        ))}
+              onMomentumScrollEnd={(e) =>
+                select(Math.round(e.nativeEvent.contentOffset.x / width))
+              }
+            >
+              {looks.map((look, i) => (
+                <View key={i} style={{ width, height }}>
+                  <Image
+                    source={look.url}
+                    cachePolicy="memory"
+                    style={StyleSheet.absoluteFill}
+                    contentFit="contain"
+                  />
+                  <ZoomTarget
+                    uri={look.url}
+                    label={"Look " + (i + 1) + " of " + looks.length}
+                  />
+                </View>
+              ))}
+            </ScrollView>
+          )}
+          {!rail &&
+            looks.length > 1 &&
+            ([ChevronLeft, ChevronRight] as const).map((Icon, i) => (
+              <Pressable
+                key={i}
+                accessibilityLabel={i ? "Next look" : "Previous look"}
+                accessibilityRole="button"
+                hitSlop={6}
+                style={[
+                  s.round,
+                  {
+                    position: "absolute",
+                    ...(i ? { right: 10 } : { left: 10 }),
+                  },
+                ]}
+                onPress={() => select(index + (i ? 1 : -1))}
+              >
+                <Icon color={c.ink} size={22} />
+              </Pressable>
+            ))}
+          {!rail && looks.length > 1 && (
+            <View
+              style={[s.pill, { position: "absolute", right: 10, bottom: 14 }]}
+            >
+              <Text style={[s.copy, { fontSize: 13 }]}>
+                {index + 1} of {looks.length}
+              </Text>
+            </View>
+          )}
+        </View>
+        {rail && (
+          <View style={{ width: "23%", gap: 8 }}>
+            {thumbnails}
+            <Text style={[s.copy, { textAlign: "center" }]}>
+              {index + 1} / {looks.length}
+            </Text>
+            <View style={[s.row, { gap: 2, justifyContent: "space-between" }]}>
+              {([ChevronLeft, ChevronRight] as const).map((Icon, i) => (
+                <Pressable
+                  key={i}
+                  accessibilityRole="button"
+                  accessibilityLabel={i ? "Next look" : "Previous look"}
+                  onPress={() => select(index + (i ? 1 : -1))}
+                  style={[
+                    s.round,
+                    {
+                      width: "48%",
+                      height: 33,
+                      borderWidth: 1,
+                      borderColor: c.line,
+                    },
+                  ]}
+                >
+                  <Icon color={c.ink} size={19} />
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        )}
       </View>
-      <View style={s.row}>
-        <Button
-          style={{ flex: 1.35, minHeight: 50 }}
-          label={saved ? "Saved" : "Save look"}
-          icon={Bookmark}
-          press={favorite}
-        />
-        <Button
-          style={{ flex: 1, minHeight: 50 }}
-          outline
-          label="Share"
-          icon={Share}
-          press={share}
-        />
-      </View>
+      {ids && <LookPieces key={index} closet={closet} ids={ids} />}
+      {!rail && looks.length > 1 && <View style={s.row}>{thumbnails}</View>}
+      {session.state === "failed" && (
+        <ResultActions saved={!!saved} favorite={favorite} share={share} />
+      )}
+    </View>
+  );
+}
+export function ResultActions({
+  saved,
+  favorite,
+  share,
+}: {
+  saved: boolean;
+  favorite: () => void;
+  share: () => void;
+}) {
+  return (
+    <View style={s.row}>
+      <Button
+        style={{ flex: 1.35, minHeight: 50 }}
+        label={saved ? "Saved" : "Save look"}
+        icon={Bookmark}
+        press={favorite}
+      />
+      <Button
+        style={{ flex: 1, minHeight: 50 }}
+        outline
+        label="Share"
+        icon={Share}
+        press={share}
+      />
     </View>
   );
 }

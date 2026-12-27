@@ -1,6 +1,7 @@
 import { randomUUID } from "expo-crypto";
 import * as Picker from "expo-image-picker";
 import { Wardrobe } from "@/wardrobe/wardrobe";
+import { ZoomTarget } from "@/image-zoom";
 import { useCloset } from "@/use-closet";
 import { router, useLocalSearchParams } from "expo-router";
 import { LockKeyhole } from "lucide-react-native";
@@ -169,6 +170,7 @@ export default function Home() {
             product.id,
             product.uploads,
             manual,
+            selection.id,
           );
           product.saved = true;
           product.uploads = undefined;
@@ -292,18 +294,25 @@ export default function Home() {
             : "Build your closet\nfrom photos"}
         </Text>
         {selection ? (
-          <Image
-            accessibilityLabel="Selected photo"
-            source={{ uri: selection.photo.uri }}
-            resizeMode="contain"
-            className="w-full bg-surface rounded-xl"
+          <View
+            className="w-full bg-surface rounded-xl overflow-hidden"
             style={{
               height: Math.max(
                 190,
                 Math.min(410, available * (manual ? 0.29 : 0.44)),
               ),
             }}
-          />
+          >
+            <Image
+              source={{ uri: selection.photo.uri }}
+              resizeMode="contain"
+              style={{ height: "100%", width: "100%" }}
+            />
+            <ZoomTarget
+              uri={selection.photo.uri}
+              label={manual ? "Item preview" : "Outfit preview"}
+            />
+          </View>
         ) : (
           <Image
             source={require("../../../assets/onboarding/closet-box.png")}

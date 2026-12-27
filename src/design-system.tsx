@@ -187,7 +187,10 @@ export function Button({
             : "border border-olive bg-cream")
       }
     >
-      <Text style={{ color }} className="font-strong text-[18px]">
+      <Text
+        style={{ color, flexShrink: 1, textAlign: "center" }}
+        className="font-strong text-[18px]"
+      >
         {label}
       </Text>
       {icon && <Icon name={icon} size={21} color={color} />}

@@ -20,6 +20,7 @@ import { isAccessory, photo, productName } from "@/wardrobe/products";
 import { useSelection } from "@/wardrobe/selection";
 import { ItemAction, TryOnStrip } from "@/wardrobe/try-on";
 import { Detail } from "@/wardrobe/wardrobe";
+import { DeleteButton, DeletePieces } from "@/wardrobe/delete-pieces";
 
 const categories = [
   "All",
@@ -128,6 +129,7 @@ export default function Closet() {
   const [liked, setLiked] = useState(false);
   const [alpha, setAlpha] = useState(false);
   const [preview, setPreview] = useState<string>();
+  const [deleting, setDeleting] = useState(false);
   const current = items.find((item) => item.id === preview);
   const needle = query.trim().toLowerCase();
   const visible = items.filter(
@@ -193,6 +195,9 @@ export default function Closet() {
               >
                 Closet
               </Text>
+              {!!items.length && (
+                <DeleteButton onPress={() => setDeleting(true)} />
+              )}
               <Pressable
                 accessibilityRole="link"
                 accessibilityLabel="Add outfit"
@@ -309,6 +314,12 @@ export default function Closet() {
         }
       />
       <TryOnStrip />
+      {deleting && (
+        <DeletePieces
+          close={() => setDeleting(false)}
+          done={() => setDeleting(false)}
+        />
+      )}
       {current && (
         <Detail
           item={current}

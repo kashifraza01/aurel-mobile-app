@@ -1,5 +1,9 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## Device testing
+
+The user tests on a physical Android phone by scanning the Expo Go QR code. Never launch Android Studio, an emulator or a simulator. This takes precedence over the generated device and smoke instructions below. Use the existing Metro server or run `npx @expo/agent-cli start --go --lan` without opening a device. Verify the Android bundle through Metro, run typecheck and lint, and leave interactive checks to the phone.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo SDK, Expo Services, or React Native API:

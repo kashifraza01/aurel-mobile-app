@@ -19,13 +19,27 @@ For the current deployment, run `node --env-file=.env.local backend/configure-cl
 - `GET /items` returns the signed-in user's products with one-hour signed links. Database rows store private S3 addresses. Remove the associated S3 objects before deleting a profile.
 - Run `node --env-file=.env.local backend/smoke.mjs --closet` on a test project with Node 24. Add `--live-ai` to use provider quota on the generated Classic outfit and test the first detected product against the deployed service. Both tests use Sharp to simulate device cropping and remove their temporary users and uploaded images.
 
+## Style Me
+
+Deploy the updated `closet` function for authenticated `POST /style-me`. It accepts `occasion`, `vibe` and optional boolean `advice`. Gemini receives the caller's wardrobe names, categories and colors with temporary indices. The endpoint returns up to four distinct ID groups in `looks` with corresponding `tips`. Occasion artwork ships in the app bundle.
+
+For confirmed selections, `POST /try-on/start` accepts `curated: { occasion, vibe, looks }` with one or two groups of two to five IDs. Send the unique union as `ids` and the group count as `count`. The server verifies ownership, loads the exact references in group order and queues the regular worker. No new migration is required. Without `curated`, the existing two- or three-look planner still applies.
+
 ## Virtual Try-On
+
+Each plan in `tryon_sessions.plans` stores the ordered, distinct `itemIds` used to generate the image at the same index in `results`. No schema migration is needed for this field. History resolves older plans from surviving front image keys. The app matches each look's IDs against the authenticated closet response, so deleted pieces disappear from the preview while the generated image remains available.
 
 Apply `003_tryon.sql` after the closet migration. Enable CloudHike Jobs and deploy the updated closet function. The worker URL in the function targets this project's closet endpoint. Change it before deploying to a different environment. Jobs receives a single-use job ticket. Provider credentials, garment object keys and photo data stay out of the queue.
 
 Authenticated `GET /try-on` returns the current photo and session history with temporary image links. `POST /try-on/photo` checks framing with Gemini before replacing the photo. `/try-on/start` accepts a client UUID, two or three looks, selected Closet IDs and an optional style. Each worker generates one look with FLUX.2 Klein 4B, commits the private JPEG, then queues the next look. A job interrupted for two minutes becomes retryable on refresh. `/try-on/retry` continues from the first missing result with the original photo. `/try-on/favorite` updates the bookmark without deleting the image. Include tryon_photos.photo and tryon_sessions.results in private object cleanup before removing an account.
 
 For the live test set `TRYON_BOARD` to the 1805 × 871 Board-13 PNG and `TRYON_COUNT` to 2 or 3, then run `node --env-file=.env.local backend/smoke.mjs --try-on`. This sends the sample person and jacket to the configured providers, consumes quota, and removes its temporary accounts and objects.
+
+## Wardrobe deletion
+
+Apply `004_delete.sql` after the closet and try-on migrations. New imports send a shared outfit UUID for all pieces from the same photo. Earlier pieces retain their original import ID and can be selected together manually.
+
+Authenticated `POST /items/delete` accepts an array of closet IDs in `ids`. It removes only the caller's rows and queues their private image keys in the same transaction. Retrying a completed deletion is safe. An active try-on using a selected piece blocks the whole batch with HTTP 409. Generated looks stay in history. Failed file cleanup is retried when the owner lists or deletes pieces. Include any outstanding `closet_pending_deletes` keys during account cleanup.
 
 ## Configuration
 

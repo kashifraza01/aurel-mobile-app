@@ -10,12 +10,14 @@ import { request, prepare, ImportError } from "@/closet-api";
 import { Expired } from "@/auth";
 import { usePreferences } from "@/onboarding";
 
+import type { Curated } from "@/style-me/looks";
 export type Session = {
+  title?: string;
   id: string;
   state: "queued" | "running" | "ready" | "failed";
   count: number;
   created: string;
-  looks: { url: string; favorite: boolean }[];
+  looks: { url: string; favorite: boolean; itemIds?: string[] }[];
 };
 type Library = { photo: string | null; sessions: Session[] };
 type Page = "setup" | "tips" | "source" | "check" | "history" | "session";
@@ -50,13 +52,17 @@ async function shareImage(url: string) {
 export function useTryOn() {
   const { token, logout, user } = usePreferences();
   const pendingKey = "aurel.try-on.pending." + user?.email;
-  const { style } = useLocalSearchParams<{ style?: string }>();
+  const { style, review: reviewId } = useLocalSearchParams<{
+    style?: string;
+    review?: string;
+  }>();
   const [library, setLibrary] = useState<Library>();
   const [page, setPage] = useState<Page>("setup");
   const [id, setId] = useState("");
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [retryRefresh, setRetryRefresh] = useState<() => void>();
   const [blocked, setBlocked] = useState(false);
   const [asset, setAsset] = useState<Picker.ImagePickerAsset>();
   const [consent, setConsent] = useState(false);
@@ -85,6 +91,16 @@ export function useTryOn() {
     setFromHistory(history);
     go("session");
   };
+  const lastReview = useRef<string | undefined>(undefined);
+  useFocusEffect(
+    useCallback(() => {
+      if (reviewId && lastReview.current !== reviewId) {
+        lastReview.current = reviewId;
+        initial.current = false;
+        go("setup");
+      }
+    }, [reviewId, go]),
+  );
   const api = useCallback(
     <T>(path: string, signal: AbortSignal, body?: unknown) =>
       request<T>("/try-on" + path, token!, signal, body),
@@ -100,6 +116,7 @@ export function useTryOn() {
       async function load() {
         if (fetching || controller.signal.aborted) return;
         fetching = true;
+        setRetryRefresh(undefined);
         clearTimeout(timer);
         try {
           const [data, lastJob] = await Promise.all([
@@ -124,11 +141,8 @@ export function useTryOn() {
           if (controller.signal.aborted) return;
           if (e instanceof Expired) void logout();
           else {
-            retry.current = () => {
-              setError("");
-              void load();
-            };
-            setError("Couldn’t refresh your try-on. Check your connection.");
+            // A background refresh must not replace an action's retry handler.
+            setRetryRefresh(() => load);
           }
         } finally {
           fetching = false;
@@ -156,6 +170,7 @@ export function useTryOn() {
     pending.current = controller;
     retry.current = () => void run(label, action);
     setBusy(label);
+    setRetryRefresh(undefined);
     setError("");
     setBlocked(false);
     try {
@@ -224,13 +239,19 @@ export function useTryOn() {
       setConfirmed(true);
     });
   }
-  function generate(ids: string[], count: number, resume?: Session) {
+  function generate(
+    ids: string[],
+    count: number,
+    resume?: Session,
+    curated?: Curated,
+  ) {
     const jobId = resume?.id ?? randomUUID();
     return run("Prepare looks", async (signal) => {
       const session = await api<Session>(resume ? "/retry" : "/start", signal, {
         id: jobId,
         ids,
         count,
+        curated,
         style,
       });
       void AsyncStorage.setItem(pendingKey, session.id).catch(() => {});
@@ -272,7 +293,11 @@ export function useTryOn() {
     go,
     open,
     busy,
-    error,
+    error:
+      error ||
+      (retryRefresh
+        ? "Couldn’t refresh your try-on. Check your connection."
+        : ""),
     blocked,
     asset,
     consent,
@@ -288,7 +313,7 @@ export function useTryOn() {
     generate,
     favorite,
     fromHistory,
-    retry: () => retry.current(),
+    retry: () => (error ? retry.current() : retryRefresh?.()),
     share: () =>
       current && run("Share look", () => shareImage(current.looks[index].url)),
   };

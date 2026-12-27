@@ -22,15 +22,19 @@ import {
   RefreshCw,
 } from "lucide-react-native";
 import { colors as c } from "@/design-system";
+import { ZoomTarget } from "@/image-zoom";
 import { Frame, useFrame } from "@/onboarding";
 import { useCloset } from "@/use-closet";
 import { useSelection } from "@/wardrobe/selection";
 import { Piece } from "@/wardrobe/piece";
 import { photo } from "@/wardrobe/products";
+import { Review } from "@/style-me/collage";
+import { selectionIds } from "@/style-me/looks";
 import { useTryOn } from "@/try-on/use-try-on";
 import {
   Button,
   Carousel,
+  ResultActions,
   Empty,
   Portrait,
   Progress,
@@ -40,14 +44,22 @@ import {
 
 export default function TryOn() {
   const t = useTryOn();
-  const { outfit, ready } = useSelection();
-  const closet = useCloset();
+  const { outfit, ready, curated } = useSelection();
+  const [manualFor, setManualFor] = useState<typeof curated>();
+  const manual = !!curated && curated === manualFor;
+  const grouped = manual ? undefined : curated;
+  const groupIds = selectionIds([], grouped);
   const { top, width, available } = useFrame();
   const [ids, setIds] = useState<string[]>([]);
   const [count, setCount] = useState(3);
   const [onlySaved, setOnlySaved] = useState(false);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const { page, go, library, current, busy, asset } = t;
+  const closet = useCloset(
+    page === "setup" ||
+      (page === "session" &&
+        (current?.state === "ready" || current?.state === "failed")),
+  );
   const photoUri = library?.photo;
   const sessions = library?.sessions ?? [];
   const chosen = outfit
@@ -70,18 +82,24 @@ export default function TryOn() {
     }, [back]),
   );
   const result = page === "session" && current?.state === "ready";
-  const stage = Math.max(265, Math.min(width - 38, available - 423));
+  const stage = Math.max(224, Math.min(width - 38, available - 447));
   const actions = (
-    <View style={[s.row, { gap: 8 }]}>
+    <View
+      style={[
+        s.row,
+        { gap: 8 },
+        width < 360 && { flexDirection: "column", alignItems: "stretch" },
+      ]}
+    >
       <Button
         outline
-        style={{ flex: 1.24 }}
+        style={width >= 360 ? { flex: 1.24 } : undefined}
         label="Choose from gallery"
         icon={ImageIcon}
         press={() => t.pick(false)}
       />
       <Button
-        style={{ flex: 1 }}
+        style={width >= 360 ? { flex: 1 } : undefined}
         label="Take a photo"
         icon={Camera}
         press={() => t.pick(true)}
@@ -134,7 +152,10 @@ export default function TryOn() {
                 accessibilityLabel="Try-on history"
                 accessibilityRole="button"
                 hitSlop={6}
-                onPress={() => go("history")}
+                onPress={() => {
+                  setOnlySaved(false);
+                  go("history");
+                }}
               >
                 <History color={c.ink} size={21} strokeWidth={1.6} />
               </Pressable>
@@ -206,7 +227,50 @@ export default function TryOn() {
           {page === "setup" && library && (
             <>
               <View>
-                <Text style={s.title}>Virtual Try-On</Text>
+                <View
+                  style={[
+                    s.row,
+                    { justifyContent: "space-between", flexWrap: "wrap" },
+                  ]}
+                >
+                  <Text style={[s.title, { fontSize: width < 380 ? 29 : 35 }]}>
+                    Virtual Try-On
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Saved looks"
+                    onPress={() => {
+                      setOnlySaved(true);
+                      go("history");
+                    }}
+                    style={[
+                      s.pill,
+                      {
+                        minHeight: 40,
+                        height: undefined,
+                        paddingVertical: 6,
+                        paddingHorizontal: 11,
+                        backgroundColor: c.surface,
+                        borderWidth: 1,
+                        borderColor: "#C9BEAA",
+                      },
+                    ]}
+                  >
+                    <Bookmark size={17} color={c.olive} fill={c.olive} />
+                    <Text
+                      style={[
+                        s.copy,
+                        {
+                          fontFamily: "AurelBold",
+                          color: c.olive,
+                          fontSize: 14,
+                        },
+                      ]}
+                    >
+                      Saved
+                    </Text>
+                  </Pressable>
+                </View>
                 <Text style={[s.copy, { fontSize: width < 400 ? 14 : 15 }]}>
                   See new looks on you using pieces from your closet.
                 </Text>
@@ -217,154 +281,226 @@ export default function TryOn() {
                   press={() => t.open(t.running!)}
                 />
               )}
-              {photoUri ? (
-                <View style={[s.panel, { height: stage }]}>
-                  <Image
-                    source={photoUri}
-                    style={StyleSheet.absoluteFill}
-                    contentFit="contain"
-                    cachePolicy="memory"
-                  />
-                  <Pressable
-                    disabled={!!t.running}
-                    style={[
-                      s.pill,
-                      { position: "absolute", bottom: 11, right: 9 },
-                    ]}
-                    accessibilityRole="button"
-                    onPress={() => go("source")}
-                  >
-                    <RefreshCw color={c.ink} size={16} />
-                    <Text style={[s.copy, { fontSize: 13 }]}>Change photo</Text>
-                  </Pressable>
-                </View>
-              ) : (
-                <>
-                  <Empty height={stage - 62} />
-                  {actions}
-                </>
-              )}
-              <View style={[s.line, { gap: 12 }]}>
-                <View style={[s.row, { justifyContent: "space-between" }]}>
-                  <Text style={s.label}>SELECT PIECES TO TRY</Text>
-                  <Text style={[s.copy, { fontSize: 12, color: c.muted }]}>
-                    {chosen.length} SELECTED
-                  </Text>
-                </View>
-                {closet.error && (
-                  <Button
-                    outline
-                    label="Retry loading pieces"
-                    press={closet.refresh}
-                  />
-                )}
-                {outfit.length ? (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{ gap: 6 }}
-                  >
-                    {outfit.map((item) => {
-                      const checked = ids.includes(item.id);
-                      return (
-                        <Pressable
-                          key={item.id}
-                          accessibilityLabel={item.name}
-                          accessibilityRole="checkbox"
-                          accessibilityState={{ checked }}
-                          onPress={() =>
-                            setIds((list) =>
-                              checked
-                                ? list.filter((v) => v !== item.id)
-                                : [...list, item.id],
-                            )
-                          }
-                          style={[
-                            s.thumb,
-                            {
-                              width: Math.max(53, (width - 72) / 6),
-                              height: 79,
-                              borderColor: checked ? c.olive : "transparent",
-                            },
-                          ]}
-                        >
-                          <Piece
-                            key={photo(item, "front")}
-                            uri={photo(item, "front")}
-                          />
-                          {checked && (
-                            <View
-                              style={[
-                                s.check,
-                                { position: "absolute", bottom: 2, right: 2 },
-                              ]}
-                            >
-                              <Check color="white" size={14} />
-                            </View>
-                          )}
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
-                ) : !ready || closet.loading ? (
-                  <ActivityIndicator color={c.olive} />
-                ) : (
-                  <Button
-                    outline
-                    label="Add pieces from Closet"
-                    press={() => router.navigate("/closet")}
-                  />
-                )}
-              </View>
-              <View
-                style={[s.row, s.line, { justifyContent: "space-between" }]}
-              >
-                <Text style={s.label}>LOOKS</Text>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    width: "67%",
-                    borderRadius: 30,
-                    borderWidth: 1,
-                    borderColor: "#CEBEA7",
-                  }}
-                >
-                  {[2, 3].map((n) => (
+              {curated && (
+                <View style={s.row}>
+                  {["Selected looks", "Choose pieces"].map((name, i) => (
                     <Pressable
-                      key={n}
+                      key={name}
                       accessibilityRole="radio"
-                      accessibilityState={{ checked: count === n }}
-                      hitSlop={{ top: 6, bottom: 6 }}
-                      onPress={() => setCount(n)}
-                      style={{
-                        flex: 1,
-                        height: 31,
-                        borderRadius: 24,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        backgroundColor: count === n ? c.olive : "transparent",
-                      }}
+                      accessibilityState={{ checked: manual === !!i }}
+                      onPress={() => setManualFor(i ? curated : undefined)}
+                      style={[
+                        s.pill,
+                        {
+                          flex: 1,
+                          justifyContent: "center",
+                          paddingHorizontal: 4,
+                          backgroundColor: manual === !!i ? c.olive : c.surface,
+                        },
+                      ]}
                     >
                       <Text
                         style={[
-                          s.label,
+                          s.copy,
                           {
-                            fontFamily: "AurelSans",
-                            color: count === n ? c.white : c.ink,
+                            fontSize: 14,
+                            color: manual === !!i ? c.white : c.ink,
                           },
                         ]}
                       >
-                        {n} LOOKS
+                        {name}
                       </Text>
                     </Pressable>
                   ))}
                 </View>
-              </View>
-              <Button
-                label={"Generate " + count + " looks"}
-                disabled={!photoUri || !chosen.length || !!t.running || !!busy}
-                press={() => t.generate(chosen, count)}
-              />
+              )}
+              {grouped ? (
+                <>
+                  <Text
+                    style={[
+                      s.title,
+                      {
+                        fontFamily: "AurelItalic",
+                        fontSize: 27,
+                        lineHeight: 32,
+                        textAlign: "center",
+                      },
+                    ]}
+                  >
+                    {grouped.occasion} · {grouped.vibe}
+                  </Text>
+                  <Review
+                    curated={grouped}
+                    uri={photoUri ?? undefined}
+                    change={() => go("source")}
+                    locked={!!t.running}
+                    height={Math.max(360, Math.min(500, available - 370))}
+                  />
+                  {closet.error && (
+                    <Button
+                      outline
+                      label="Retry loading pieces"
+                      press={closet.refresh}
+                    />
+                  )}
+                </>
+              ) : (
+                <>
+                  {photoUri ? (
+                    <View style={[s.panel, { height: stage }]}>
+                      <Image
+                        source={photoUri}
+                        style={StyleSheet.absoluteFill}
+                        contentFit="contain"
+                        cachePolicy="memory"
+                      />
+                      <ZoomTarget uri={photoUri} label="Try-on photo" />
+                      <Pressable
+                        disabled={!!t.running}
+                        style={[
+                          s.pill,
+                          { position: "absolute", bottom: 11, right: 9 },
+                        ]}
+                        accessibilityRole="button"
+                        onPress={() => go("source")}
+                      >
+                        <RefreshCw color={c.ink} size={16} />
+                        <Text style={[s.copy, { fontSize: 13 }]}>
+                          Change photo
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <>
+                      <Empty height={stage - 62} />
+                      {actions}
+                    </>
+                  )}
+                  <View style={[s.line, { gap: 12 }]}>
+                    <View style={[s.row, { justifyContent: "space-between" }]}>
+                      <Text style={s.label}>SELECT PIECES TO TRY</Text>
+                      <Text style={[s.copy, { fontSize: 12, color: c.muted }]}>
+                        {chosen.length} SELECTED
+                      </Text>
+                    </View>
+                    {closet.error && (
+                      <Button
+                        outline
+                        label="Retry loading pieces"
+                        press={closet.refresh}
+                      />
+                    )}
+                    {outfit.length ? (
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={{ gap: 6 }}
+                      >
+                        {outfit.map((item) => {
+                          const checked = ids.includes(item.id);
+                          return (
+                            <Pressable
+                              key={item.id}
+                              accessibilityLabel={item.name}
+                              accessibilityRole="checkbox"
+                              accessibilityState={{ checked }}
+                              onPress={() =>
+                                setIds((list) =>
+                                  checked
+                                    ? list.filter((v) => v !== item.id)
+                                    : [...list, item.id],
+                                )
+                              }
+                              style={[
+                                s.thumb,
+                                {
+                                  width: Math.max(53, (width - 72) / 6),
+                                  height: 79,
+                                  borderColor: checked
+                                    ? c.olive
+                                    : "transparent",
+                                },
+                              ]}
+                            >
+                              <Piece
+                                key={photo(item, "front")}
+                                uri={photo(item, "front")}
+                              />
+                              {checked && (
+                                <View
+                                  style={[
+                                    s.check,
+                                    {
+                                      position: "absolute",
+                                      bottom: 2,
+                                      right: 2,
+                                    },
+                                  ]}
+                                >
+                                  <Check color="white" size={14} />
+                                </View>
+                              )}
+                            </Pressable>
+                          );
+                        })}
+                      </ScrollView>
+                    ) : !ready || closet.loading ? (
+                      <ActivityIndicator color={c.olive} />
+                    ) : (
+                      <Button
+                        outline
+                        label="Add pieces from Closet"
+                        press={() => router.navigate("/closet")}
+                      />
+                    )}
+                  </View>
+                  <View
+                    style={[s.row, s.line, { justifyContent: "space-between" }]}
+                  >
+                    <Text style={s.label}>LOOKS</Text>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        width: "67%",
+                        borderRadius: 30,
+                        borderWidth: 1,
+                        borderColor: "#CEBEA7",
+                      }}
+                    >
+                      {[2, 3].map((n) => (
+                        <Pressable
+                          key={n}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: count === n }}
+                          hitSlop={{ top: 6, bottom: 6 }}
+                          onPress={() => setCount(n)}
+                          style={{
+                            flex: 1,
+                            minHeight: 36,
+                            borderRadius: 24,
+                            alignItems: "center",
+                            justifyContent: "center",
+                            backgroundColor:
+                              count === n ? c.olive : "transparent",
+                          }}
+                        >
+                          <Text
+                            style={[
+                              s.label,
+                              {
+                                fontFamily: "AurelSans",
+                                color: count === n ? c.cream : c.ink,
+                              },
+                            ]}
+                          >
+                            {n} LOOKS
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                </>
+              )}
             </>
           )}
           {page === "tips" && <Tips choose={() => go("source")} />}
@@ -453,15 +589,20 @@ export default function TryOn() {
           )}
           {page === "history" && (
             <>
-              <Text style={s.title}>Your looks</Text>
+              <Text style={s.title}>
+                {onlySaved ? "Saved looks" : "Your looks"}
+              </Text>
               <Button
                 outline
-                label={onlySaved ? "Show all looks" : "Saved only"}
+                label={onlySaved ? "Show all looks" : "Saved looks"}
                 icon={Bookmark}
                 press={() => setOnlySaved(!onlySaved)}
               />
               {!history.length && (
-                <Text style={s.copy}>No saved looks yet.</Text>
+                <Text style={s.copy}>
+                  No saved looks yet. Generate a look or bookmark one from your
+                  history.
+                </Text>
               )}
               {history.map((job) => (
                 <View key={job.id} style={[s.line, { gap: 8 }]}>
@@ -527,12 +668,13 @@ export default function TryOn() {
                 ? current.looks.length > 0 && (
                     <Carousel
                       key={current.id}
+                      closet={closet}
                       session={current}
                       index={t.index}
                       setIndex={t.setIndex}
                       height={Math.max(
-                        300,
-                        Math.min((width - 42) * 1.24, available - 377),
+                        215,
+                        Math.min((width - 42) * 1.24, available - 385),
                       )}
                       favorite={t.favorite}
                       share={t.share}
@@ -549,6 +691,58 @@ export default function TryOn() {
             </>
           )}
         </ScrollView>
+        {((page === "setup" && library) || result) && (
+          <View
+            style={{
+              paddingHorizontal: 21,
+              paddingVertical: 10,
+              borderTopWidth: 1,
+              borderColor: c.line,
+              backgroundColor: c.cream,
+            }}
+          >
+            {result ? (
+              <ResultActions
+                saved={!!current.looks[t.index]?.favorite}
+                favorite={t.favorite}
+                share={t.share}
+              />
+            ) : grouped ? (
+              <Button
+                label={
+                  photoUri
+                    ? "Generate " +
+                      grouped.looks.length +
+                      (grouped.looks.length === 1 ? " look" : " looks")
+                    : "Add your photo"
+                }
+                disabled={
+                  !!busy ||
+                  !!t.running ||
+                  closet.loading ||
+                  closet.error ||
+                  !groupIds.every((id) => outfit.some((p) => p.id === id))
+                }
+                press={() =>
+                  photoUri
+                    ? t.generate(
+                        groupIds,
+                        grouped.looks.length,
+                        undefined,
+                        grouped,
+                      )
+                    : go("source")
+                }
+              />
+            ) : (
+              <Button
+                label={"Generate " + count + " looks"}
+                disabled={!photoUri || !chosen.length || !!t.running || !!busy}
+                press={() => t.generate(chosen, count)}
+              />
+            )}
+          </View>
+        )}
         {!!busy && (
           <View
             style={[

@@ -1,5 +1,11 @@
 import { Tabs } from "expo-router";
-import { House, Shirt, ScanLine, UserRound } from "lucide-react-native";
+import {
+  House,
+  Shirt,
+  ScanLine,
+  UserRound,
+  Sparkles,
+} from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "@/design-system";
 import { usePreferences } from "@/onboarding";
@@ -9,6 +15,7 @@ const tabs = [
   { name: "home", title: "Home", icon: House },
   { name: "closet", title: "Closet", icon: Shirt },
   { name: "try-on", title: "TryOn", icon: ScanLine },
+  { name: "style-me", title: "Style Me", icon: Sparkles },
   { name: "profile", title: "Profile", icon: UserRound },
 ] as const;
 

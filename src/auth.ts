@@ -3,6 +3,7 @@ import * as SecureStore from "expo-secure-store";
 import * as Crypto from "expo-crypto";
 import * as WebBrowser from "expo-web-browser";
 import type { Preferences } from "./onboarding";
+import { serviceRequest } from "./service-request";
 
 const auth = process.env.EXPO_PUBLIC_AUTH_URL;
 const api = process.env.EXPO_PUBLIC_API_URL;
@@ -21,7 +22,7 @@ async function send(url: string, init: RequestInit) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25000);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    return await serviceRequest(url, { ...init, signal: controller.signal });
   } catch {
     throw new AuthError("Can’t connect. Check your connection and try again.");
   } finally {

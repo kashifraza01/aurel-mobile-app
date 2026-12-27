@@ -159,8 +159,14 @@ export async function testCloset(token, other) {
   assert.equal(saved.status, 201);
   assert.equal((await save(body)).status, 200);
   assert.equal(
-    (await save({ id: randomUUID(), items: [uploads[0]], manual: true }))
-      .status,
+    (
+      await save({
+        id: randomUUID(),
+        outfitId: body.id,
+        items: [uploads[0]],
+        manual: true,
+      })
+    ).status,
     201,
   );
   assert.equal((await list(other)).length, 0);
@@ -177,6 +183,56 @@ export async function testCloset(token, other) {
     );
   }
   console.log("Closet isolation, manual add, retry and transparency passed");
+  const remove = async (ids, t = token) =>
+    fetch(url + "/items/delete", {
+      method: "POST",
+      headers: { ...headers, Authorization: "Bearer " + t },
+      body: JSON.stringify({ ids }),
+    });
+  assert.ok(records.every((r) => r.outfitId === body.id));
+  assert.equal((await remove([])).status, 400);
+  assert.equal((await remove(["invalid"])).status, 400);
+  assert.equal((await remove([pair.id], other)).status, 200);
+  assert.equal((await list(token)).length, 2);
+  assert.equal((await remove([pair.id])).status, 200);
+  assert.equal((await remove([pair.id])).status, 200);
+  assert.equal((await list(token)).length, 1);
+  for (const view of pair.views)
+    assert.equal((await fetch(view.url)).ok, false);
+  assert.equal(
+    (
+      await save({
+        id: randomUUID(),
+        outfitId: body.id,
+        items: [uploads[0]],
+        manual: true,
+      })
+    ).status,
+    201,
+  );
+  const rest = await list(token);
+  assert.equal(rest.length, 2);
+  // A second device can import another piece while "Delete all" awaits review.
+  const reviewed = rest.map((r) => r.id);
+  const later = randomUUID();
+  assert.equal(
+    (await save({ id: later, items: [uploads[0]], manual: true })).status,
+    201,
+  );
+  const deletion = await remove(reviewed);
+  assert.equal(deletion.status, 200);
+  assert.deepEqual((await deletion.json()).removed, reviewed);
+  assert.equal((await remove(reviewed)).status, 200);
+  const remaining = await list(token);
+  assert.equal(remaining.length, 1);
+  assert.equal(remaining[0].outfitId, later);
+  for (const row of rest)
+    assert.equal((await fetch(row.views[0].url)).ok, false);
+  assert.equal((await remove(remaining.map((r) => r.id))).status, 200);
+  assert.equal((await list(token)).length, 0);
+  console.log(
+    "Deletion, private file cleanup, owner isolation, grouping and repeat deletion passed",
+  );
 }
 
 export async function testTryOn(token, other) {
@@ -249,6 +305,9 @@ export async function testTryOn(token, other) {
   const images = await Promise.all(
     session.looks.map(async (look) => {
       assert.ok(look.favorite);
+      assert.ok(look.itemIds.length > 0);
+      assert.equal(new Set(look.itemIds).size, look.itemIds.length);
+      assert.ok(look.itemIds.every((id) => ids.includes(id)));
       const r = await fetch(look.url);
       assert.ok(r.ok);
       return Buffer.from(await r.arrayBuffer());

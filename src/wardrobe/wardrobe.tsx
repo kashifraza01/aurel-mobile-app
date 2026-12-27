@@ -24,12 +24,14 @@ import { useReducedMotion } from "react-native-reanimated";
 import type { Product } from "@/closet-api";
 import { Button, colors } from "@/design-system";
 import { Frame, useFrame } from "@/onboarding";
+import { ZoomTarget } from "@/image-zoom";
 import { filterProducts, isAccessory, photo, productName } from "./products";
 import { Rack } from "./rack";
 import { Shelves } from "./shelves";
 import { Piece } from "./piece";
 import { ItemAction, TryOnStrip } from "./try-on";
 import { useSelection } from "./selection";
+import { DeleteButton, DeletePieces } from "./delete-pieces";
 
 type Props = {
   items: Product[];
@@ -56,11 +58,8 @@ function Round({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.circle,
-        solid && styles.solid,
-        pressed && styles.dim,
-      ]}
+      className="active:opacity-75"
+      style={[styles.circle, solid && styles.solid]}
     >
       <Icon
         size={21}
@@ -83,7 +82,12 @@ export function Detail({
   const { top, bottom } = useFrame();
   const reduced = useReducedMotion();
   const [side, setSide] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const uri = photo(item, side ? "side" : "front");
+  if (deleting)
+    return (
+      <DeletePieces item={item} close={() => setDeleting(false)} done={close} />
+    );
   return (
     <Modal
       animationType={reduced ? "none" : "fade"}
@@ -91,16 +95,21 @@ export function Detail({
       transparent
     >
       <View style={styles.modal}>
-        <View
-          style={[
-            styles.detail,
-            { paddingTop: top + 8, paddingBottom: bottom },
-          ]}
+        <ScrollView
+          style={styles.detail}
+          contentContainerStyle={{
+            flexGrow: 1,
+            gap: 10,
+            paddingTop: top + 8,
+            paddingBottom: bottom,
+            paddingHorizontal: 18,
+          }}
         >
           <View style={styles.between}>
             <Text style={[styles.itemName, { flex: 1 }]}>
               {productName(item)}
             </Text>
+            <DeleteButton onPress={() => setDeleting(true)} />
             <ItemAction item={item} favorite />
             <Round icon={X} label="Close preview" onPress={close} />
           </View>
@@ -109,8 +118,9 @@ export function Detail({
           </Text>
           <View style={styles.preview}>
             <Piece key={uri} uri={uri} shadow />
+            <ZoomTarget uri={uri} label={productName(item)} />
           </View>
-          {!side && <ItemAction item={item} full />}
+          <ItemAction item={item} full />
           {item.views.length > 1 && (
             <Button
               variant="outline"
@@ -126,7 +136,7 @@ export function Detail({
             <Text style={styles.small}>Reload image</Text>
           </Pressable>
           <TryOnStrip onReview={close} />
-        </View>
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -228,6 +238,7 @@ export function Wardrobe({
   const [alpha, setAlpha] = useState(false);
   const [searching, setSearching] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [query, setQuery] = useState("");
   const matches = filterProducts(items, accessory, query, alpha);
   const compact = available < 720;
@@ -282,6 +293,7 @@ export function Wardrobe({
                 setMenu(false);
               }}
             />
+            <DeleteButton onPress={() => setDeleting(true)} />
             <Round
               label="Wardrobe options"
               icon={Ellipsis}
@@ -334,6 +346,7 @@ export function Wardrobe({
                   accessibilityState={{ selected: active }}
                   onPress={() => {
                     setAccessory(i === 1);
+                    setQuery("");
                     setMenu(false);
                   }}
                   style={[styles.filter, active && styles.solid]}
@@ -389,7 +402,8 @@ export function Wardrobe({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Style me"
-              style={({ pressed }) => [styles.cta, pressed && styles.dim]}
+              className="active:opacity-75"
+              style={styles.cta}
               onPress={() => router.navigate("/try-on")}
             >
               <Text style={[styles.label, styles.light]}>Style me</Text>
@@ -399,6 +413,12 @@ export function Wardrobe({
         )}
       </ScrollView>
       <TryOnStrip />
+      {deleting && (
+        <DeletePieces
+          close={() => setDeleting(false)}
+          done={() => setDeleting(false)}
+        />
+      )}
     </Frame>
   );
 }
@@ -430,7 +450,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   solid: { backgroundColor: colors.olive, borderColor: colors.olive },
-  dim: { opacity: 0.68 },
   title: { fontFamily: "AurelSerif", letterSpacing: -1.3, color: colors.ink },
   count: {
     fontFamily: "AurelSans",
@@ -533,9 +552,7 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 480,
     flex: 1,
-    paddingHorizontal: 24,
-    gap: 10,
   },
-  preview: { flex: 1, marginVertical: 14 },
+  preview: { flexGrow: 1, minHeight: 220, marginVertical: 14 },
   reload: { minHeight: 44, justifyContent: "center", alignItems: "center" },
 });
