@@ -1,16 +1,15 @@
+import { useColors } from "@/appearance";
 import "../global.css";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Stack } from "expo-router";
 import { ActivityIndicator, Text, View } from "react-native";
-import { AurelTheme, Button, colors } from "@/design-system";
+import { AurelTheme, Button } from "@/design-system";
 import { ProfileProvider, usePreferences } from "@/onboarding";
-import { StatusBar } from "expo-status-bar";
 
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <AurelTheme>
-        <StatusBar style="dark" />
         <ProfileProvider>
           <Routes />
         </ProfileProvider>
@@ -19,6 +18,7 @@ export default function RootLayout() {
   );
 }
 function Routes() {
+  const colors = useColors();
   const { loading, failed, reload, logout, user, editing } = usePreferences();
   if (loading || failed)
     return (
@@ -27,7 +27,7 @@ function Routes() {
           <ActivityIndicator color={colors.olive} />
         ) : (
           <>
-            <Text className="font-body text-center">
+            <Text className="font-body text-ink text-center">
               Couldn’t open your wardrobe. Check your connection.
             </Text>
             <Button label="Try again" onPress={reload} />
@@ -37,7 +37,12 @@ function Routes() {
       </View>
     );
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.cream },
+      }}
+    >
       <Stack.Screen name="index" />
       <Stack.Protected guard={!user}>
         <Stack.Screen name="login" />

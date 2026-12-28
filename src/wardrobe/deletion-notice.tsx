@@ -1,3 +1,4 @@
+import { themed, useColors } from "@/appearance";
 import { CircleCheck, X } from "lucide-react-native";
 import { useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -7,7 +8,7 @@ import Animated, {
   useReducedMotion,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors } from "@/design-system";
+
 
 export function DeletionNotice({
   count,
@@ -16,6 +17,8 @@ export function DeletionNotice({
   count: number;
   dismiss: () => void;
 }) {
+  const styles = useLocalStyles();
+  const colors = useColors();
   const { top } = useSafeAreaInsets();
   const reduced = useReducedMotion();
   useEffect(() => {
@@ -51,7 +54,7 @@ export function DeletionNotice({
   );
 }
 
-const styles = StyleSheet.create({
+const useLocalStyles = themed((colors) => StyleSheet.create({
   position: {
     position: "absolute",
     left: 18,
@@ -85,4 +88,4 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-});
+}));

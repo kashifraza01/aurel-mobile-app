@@ -25,6 +25,7 @@ type Page = "setup" | "tips" | "source" | "check" | "history" | "session";
 const active = (s: Session) => s.state === "queued" || s.state === "running";
 
 async function shareImage(url: string) {
+  if (!/^https:\/\//i.test(url)) throw new ImportError("Invalid look link.");
   if (Platform.OS === "web") {
     const link = document.createElement("a");
     link.href = url;
@@ -62,7 +63,7 @@ export function useTryOn(profileMode = false) {
     style?: string;
     review?: string;
   }>();
-  const { library, setLibrary } = useSelection();
+  const { library, setLibrary, libraryFetched } = useSelection();
   const [returnProfile, setReturnProfile] = useState(false);
   const [page, setPage] = useState<Page>("setup");
   const [id, setId] = useState("");
@@ -146,8 +147,9 @@ export function useTryOn(profileMode = false) {
               : null,
           ]);
           if (controller.signal.aborted) return;
-          setLibrary(data);
           const task = data.sessions.find(active);
+          libraryFetched.current = task ? 0 : Date.now();
+          setLibrary(data);
           if (initial.current) {
             initial.current = false;
             const latest = task ?? data.sessions.find((s) => s.id === lastJob);
@@ -168,7 +170,8 @@ export function useTryOn(profileMode = false) {
           fetching = false;
         }
       }
-      void load();
+      if (initial.current || Date.now() - libraryFetched.current > 15000)
+        void load();
       const sub = AppState.addEventListener("change", (state) => {
         if (state === "active") void load();
         else clearTimeout(timer);
@@ -178,7 +181,7 @@ export function useTryOn(profileMode = false) {
         clearTimeout(timer);
         controller.abort();
       };
-    }, [api, busy, logout, pendingKey, token, setLibrary]),
+    }, [api, busy, logout, pendingKey, token, setLibrary, libraryFetched]),
   );
 
   async function run(
@@ -208,7 +211,7 @@ export function useTryOn(profileMode = false) {
         );
     } finally {
       pending.current = null;
-      setBusy("");
+      if (!controller.signal.aborted) setBusy("");
     }
   }
   const review = useCallback(
@@ -230,7 +233,7 @@ export function useTryOn(profileMode = false) {
         .catch(() => {});
   }, [review, profileMode]);
   function pick(camera: boolean) {
-    return run(camera ? "Open camera" : "Open gallery", async () => {
+    return run(camera ? "Open camera" : "Open gallery", async (signal) => {
       if (camera && Platform.OS !== "web") {
         const p = await Picker.requestCameraPermissionsAsync();
         if (!p.granted) {
@@ -243,7 +246,7 @@ export function useTryOn(profileMode = false) {
       const result = await (
         camera ? Picker.launchCameraAsync : Picker.launchImageLibraryAsync
       )({ mediaTypes: ["images"], quality: 1 });
-      if (!result.canceled) review(result.assets[0]);
+      if (!signal.aborted && !result.canceled) review(result.assets[0]);
     });
   }
   function save() {
@@ -252,6 +255,7 @@ export function useTryOn(profileMode = false) {
       const data = await api<{ photo: string }>("/photo", signal, {
         photo: await prepare(asset),
       });
+      if (signal.aborted) return;
       setLibrary((prev) => ({
         sessions: prev?.sessions ?? [],
         photo: data.photo,
@@ -265,6 +269,7 @@ export function useTryOn(profileMode = false) {
     resume?: Session,
     curated?: Curated,
   ) {
+    if (running) return;
     const jobId = resume?.id ?? randomUUID();
     return run("Prepare looks", async (signal) => {
       const session = await api<Session>(resume ? "/retry" : "/start", signal, {
@@ -274,6 +279,8 @@ export function useTryOn(profileMode = false) {
         curated,
         style,
       });
+      if (signal.aborted) return;
+      libraryFetched.current = 0;
       void AsyncStorage.setItem(pendingKey, session.id).catch(() => {});
       setLibrary((prev) => ({
         photo: prev?.photo ?? null,
@@ -290,6 +297,7 @@ export function useTryOn(profileMode = false) {
     const favorite = !session.looks[index].favorite;
     return run("Update favorite", async (signal) => {
       await api("/favorite", signal, { id, index, favorite });
+      if (signal.aborted) return;
       setLibrary(
         (prev) =>
           prev && {

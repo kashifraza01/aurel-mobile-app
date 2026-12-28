@@ -1,8 +1,9 @@
+import { useColors } from "@/appearance";
 import { router } from "expo-router";
 import { ArrowRight, Check, Heart, Plus, X } from "lucide-react-native";
 import { FlatList, Pressable, Text, View } from "react-native";
 import type { Product } from "@/closet-api";
-import { colors } from "@/design-system";
+
 import { photo } from "./products";
 import { Piece } from "./piece";
 import { useSelection } from "./selection";
@@ -16,6 +17,7 @@ export function ItemAction({
   favorite?: boolean;
   full?: boolean;
 }) {
+  const colors = useColors();
   const { ready, favorites, selected, toggle } = useSelection();
   const active = (favorite ? favorites : selected).includes(item.id);
   const target = favorite ? "favorites" : "Virtual Try-On";
@@ -72,6 +74,7 @@ export function TryOnStrip({
   onReview?: () => void;
   review?: boolean;
 }) {
+  const colors = useColors();
   const { outfit, toggle } = useSelection();
   if (!outfit.length) return null;
   return (

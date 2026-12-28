@@ -1,7 +1,9 @@
+import { isRunningInExpoGo } from "expo";
+import { Image } from "expo-image";
+import { useColors } from "@/appearance";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
-  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -11,13 +13,14 @@ import {
   type TextInputProps,
 } from "react-native";
 import { AuthError, emailAuth, google, requestReset } from "./auth";
-import { Button, Icon, colors } from "./design-system";
+import { Button, Icon } from "./design-system";
 import { Frame, useFrame, usePreferences } from "./onboarding";
 
 function Field({
   label,
   ...props
 }: TextInputProps & { label: "Name" | "Email" | "Password" }) {
+  const colors = useColors();
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
   const password = label === "Password";
@@ -66,9 +69,10 @@ export const policies = {
   "Terms of Service":
     "Use your own account and keep your password private. Use AUREL for your personal wardrobe. Only submit information you have permission to share.",
   "Privacy Policy":
-    "CloudHike manages sign-in, account details and wardrobe preferences. Google shares your identity when you use Google sign-in. For AI imports, CloudHike sends your selected photo and generated views to Google Gemini, and cropped images to Cloudflare. Google may use these images to improve its products. We store the resulting product images, manual uploads and item details in your private closet. For Virtual Try-On, Gemini checks photo framing and plans combinations. Cloudflare generates looks from your photo and garment references. CloudHike stores your confirmed photo and generated looks privately, including looks you remove from favorites. Mobile sessions use secure device storage.",
+    "CloudHike manages sign-in, account details and wardrobe preferences. Google shares your identity when you use Google sign-in. For AI imports, CloudHike sends your selected photo and generated views to Google Gemini, and cropped images to Cloudflare. Google may use these images to improve its products. We store the resulting product images, manual uploads and item details in your private closet. For Virtual Try-On, Gemini checks photo framing and plans combinations. Cloudflare generates looks from your photo and garment references. CloudHike stores your confirmed photo and generated looks privately, including looks you remove from favorites. A profile photo is stored separately from try-on images. Mobile sessions use secure device storage.",
 };
 export function Account({ register }: { register: boolean }) {
+  const colors = useColors();
   const { top, bottom, height, width } = useFrame();
   const { login } = usePreferences();
   const [name, setName] = useState("");
@@ -101,8 +105,9 @@ export function Account({ register }: { register: boolean }) {
     if (router.canGoBack()) router.back();
     else router.replace("/");
   }
+  const submitting = useRef(false);
   async function submit(social = false) {
-    if (busy) return;
+    if (submitting.current) return;
     setError("");
     const address = email.trim();
     if (!social) {
@@ -116,6 +121,7 @@ export function Account({ register }: { register: boolean }) {
       return setError(
         "Please accept the terms and privacy policy to continue.",
       );
+    submitting.current = true;
     setBusy(true);
     try {
       if (reset) {
@@ -138,6 +144,7 @@ export function Account({ register }: { register: boolean }) {
           : "Couldn’t complete sign-in. Please try again.",
       );
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -306,7 +313,7 @@ export function Account({ register }: { register: boolean }) {
           {!!error && (
             <Text
               accessibilityRole="alert"
-              className="font-body mt-3 text-[#943B28]"
+              className="font-body mt-3 text-danger"
             >
               {error}
             </Text>
@@ -327,7 +334,13 @@ export function Account({ register }: { register: boolean }) {
               onPress={() => submit()}
             />
           </View>
-          {!reset && (
+          {!reset && isRunningInExpoGo() && (
+            <Text className="font-body text-muted text-center mt-4">
+              Use email in Expo Go. Google sign-in is available in the installed
+              AUREL app.
+            </Text>
+          )}
+          {!reset && !isRunningInExpoGo() && (
             <>
               <View className="flex-row items-center gap-4 my-6">
                 <View className="flex-1 h-px bg-[#B9AA99]" />

@@ -1,3 +1,4 @@
+import { selectionAsync } from "expo-haptics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   createContext,
@@ -5,6 +6,7 @@ import {
   useContext,
   useEffect,
   useRef,
+  useMemo,
   useState,
   type PropsWithChildren,
 } from "react";
@@ -22,6 +24,8 @@ function useLists(account: string, onDelete: (count: number) => void) {
   const [items, updateItems] = useState<Product[]>([]);
   const [library, setLibrary] = useState<Library>();
   const [lists, setLists] = useState<Lists | null>(null);
+  const lastFetch = useRef({ revision: -1, at: 0 });
+  const libraryFetched = useRef(0);
   const deleted = useRef(new Set<string>());
   // A refresh started before a deletion may complete after it.
   const setItems = useCallback((rows: Product[]) => {
@@ -85,6 +89,8 @@ function useLists(account: string, onDelete: (count: number) => void) {
     setLists((current) => current && { ...current, curated });
   }
   function toggle(list: "favorites" | "selected", id: string) {
+    if (!lists) return;
+    void selectionAsync().catch(() => {});
     setLists((current) => {
       if (!current) return current;
       const ids = current[list];
@@ -106,11 +112,16 @@ function useLists(account: string, onDelete: (count: number) => void) {
       };
     });
   }
-  const byId = new Map(items.map((item) => [item.id, item]));
+  const byId = useMemo(
+    () => new Map(items.map((item) => [item.id, item])),
+    [items],
+  );
   const { favorites, curated } = lists ?? empty;
   const selected = selectionIds(lists?.selected ?? [], curated);
   const outfit = selected.flatMap((id) => byId.get(id) ?? []);
   return {
+    lastFetch,
+    libraryFetched,
     library,
     setLibrary,
     items,

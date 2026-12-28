@@ -1,9 +1,10 @@
+import { themed, useColors } from "@/appearance";
 import { useRef, type ComponentRef } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import type { Product } from "@/closet-api";
-import { colors } from "@/design-system";
+
 import { Piece } from "./piece";
 import { photo, productName } from "./products";
 
@@ -15,6 +16,8 @@ type Props = {
   onSelect: (index: number) => void;
 };
 export function Shelves({ items, width, height, onSelect }: Props) {
+  const styles = useLocalStyles();
+  const colors = useColors();
   const pages = Array.from(
     { length: Math.ceil(items.length / 9) },
     (_, i) => i,
@@ -101,7 +104,7 @@ export function Shelves({ items, width, height, onSelect }: Props) {
     />
   );
 }
-const styles = StyleSheet.create({
+const useLocalStyles = themed((colors) => StyleSheet.create({
   shadow: {
     position: "absolute",
     bottom: 2,
@@ -124,8 +127,8 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "#fffaf1ed",
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },
-});
+}));

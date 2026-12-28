@@ -1,12 +1,13 @@
+import { useColors } from "@/appearance";
 import { Text, View, Pressable, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import { Camera, X } from "lucide-react-native";
-import { colors as c } from "@/design-system";
+
 import type { Product } from "@/closet-api";
 import { Piece } from "@/wardrobe/piece";
 import { photo, isAccessory, lookProducts } from "@/wardrobe/products";
 import { useSelection } from "@/wardrobe/selection";
-import { s } from "@/try-on/views";
+import { useTryStyles } from "@/try-on/views";
 import { ZoomTarget } from "@/image-zoom";
 import { filterLooks, type Curated } from "./looks";
 
@@ -82,6 +83,8 @@ export function Review({
   locked: boolean;
   height: number;
 }) {
+  const s = useTryStyles();
+  const c = useColors();
   const { items, setCurated } = useSelection();
   return (
     <View style={[s.row, { alignItems: "stretch", minHeight: height }]}>
@@ -135,7 +138,7 @@ export function Review({
               borderWidth: 1,
               borderColor: c.line,
               padding: 8,
-              backgroundColor: "#F5EFE6",
+              backgroundColor: c.surface,
               height: (height - 50) / 2,
               minHeight: 150,
             }}

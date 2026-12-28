@@ -1,5 +1,5 @@
 import { useFonts } from "expo-font";
-import { vars } from "nativewind";
+
 import type { PropsWithChildren } from "react";
 import {
   Image,
@@ -13,17 +13,8 @@ import {
 } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
-export const palette = {
-  olive: "#545632",
-  cream: "#F8F5EE",
-  ink: "#22241D",
-  taupe: "#82796A",
-  line: "#E1DCD2",
-  white: "#FFFFFF",
-} as const;
-
-export const colors = { ...palette, surface: "#F0E9DF", muted: "#62594C" };
-export const theme = vars(colors);
+import { AppearanceProvider, palette, useColors } from "./appearance";
+export { palette };
 const fonts = {
   AurelItalic: require("@expo-google-fonts/cormorant-garamond/500Medium_Italic/CormorantGaramond_500Medium_Italic.ttf"),
   AurelSerif: require("@expo-google-fonts/cormorant-garamond/600SemiBold/CormorantGaramond_600SemiBold.ttf"),
@@ -34,9 +25,9 @@ const fonts = {
 export function AurelTheme({ children }: PropsWithChildren) {
   const [loaded, error] = useFonts(fonts);
   return (
-    <View style={theme} className="flex-1 bg-cream">
-      {(loaded || error) && children}
-    </View>
+    <AppearanceProvider ready={loaded || !!error}>
+      {children}
+    </AppearanceProvider>
   );
 }
 
@@ -136,7 +127,7 @@ export type IconName = keyof typeof paths;
 export function Icon({
   name,
   size = 24,
-  color = colors.ink,
+  color: tint,
   filled = false,
 }: {
   name: IconName;
@@ -144,6 +135,8 @@ export function Icon({
   color?: string;
   filled?: boolean;
 }) {
+  const colors = useColors();
+  const color = tint ?? colors.ink;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path
@@ -170,6 +163,7 @@ export function Button({
   disabled?: boolean;
   icon?: IconName;
 }) {
+  const colors = useColors();
   const primary = variant === "primary";
   const color = disabled ? colors.muted : primary ? colors.white : colors.ink;
   return (
@@ -235,6 +229,7 @@ export function SelectionTabs<T extends string>({
 }
 
 export function SearchField({ className = "", ...props }: TextInputProps) {
+  const colors = useColors();
   return (
     <View className="flex-row items-center gap-3 bg-surface rounded-[14px] border border-line px-4">
       <Icon name="search" size={22} />
@@ -259,6 +254,7 @@ export function FloatingTabBar<T extends string>({
   value,
   onChange,
 }: Selection<T> & { tabs: readonly Tab<T>[] }) {
+  const colors = useColors();
   return (
     <View
       accessibilityRole="tablist"
@@ -345,6 +341,7 @@ export function FabricSwatch({
   selected,
   onPress,
 }: Action & { photo: Photo; selected: boolean }) {
+  const colors = useColors();
   return (
     <Pressable
       accessibilityRole="radio"
@@ -391,6 +388,7 @@ export function FavoriteButton({
   selected,
   onPress,
 }: Action & { selected: boolean }) {
+  const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"

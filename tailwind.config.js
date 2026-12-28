@@ -16,6 +16,7 @@ module.exports = {
           "white",
           "surface",
           "muted",
+          "danger",
         ].map((name) => [name, `var(--${name})`]),
       ),
       fontFamily: {

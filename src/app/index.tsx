@@ -1,5 +1,6 @@
+import { Image } from "expo-image";
 import { Redirect, router } from "expo-router";
-import { Image, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { Button } from "@/design-system";
 import { Frame, useFrame, usePreferences } from "@/onboarding";
 
@@ -27,7 +28,7 @@ export default function Welcome() {
         <View style={{ height: hero }}>
           <Image
             source={require("../../assets/onboarding/editorial.png")}
-            resizeMode="stretch"
+            contentFit="fill"
             style={{ width: "100%", height: "100%" }}
           />
           <Text

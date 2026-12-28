@@ -1,3 +1,5 @@
+import { Image } from "expo-image";
+import { useColors } from "@/appearance";
 import { randomUUID } from "expo-crypto";
 import * as Picker from "expo-image-picker";
 import { Wardrobe } from "@/wardrobe/wardrobe";
@@ -8,7 +10,6 @@ import { LockKeyhole } from "lucide-react-native";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
-  Image,
   Linking,
   Platform,
   Pressable,
@@ -17,7 +18,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Button, colors } from "@/design-system";
+import { Button } from "@/design-system";
 import { Frame, useFrame, usePreferences } from "@/onboarding";
 import { Expired } from "@/auth";
 import {
@@ -35,6 +36,7 @@ type Selection = { photo: Picker.ImagePickerAsset; id: string };
 const empty = { name: "", category: "", color: "" };
 
 export default function Home() {
+  const colors = useColors();
   const { token, logout, refreshCloset } = usePreferences();
   const { items, loading, error: loadError, refresh } = useCloset();
   const { add: showImporter } = useLocalSearchParams<{ add?: string }>();
@@ -70,8 +72,10 @@ export default function Home() {
     setNotice("");
     scroll.current?.scrollTo({ y: 0, animated: false });
   }
+  const picking = useRef(false);
   async function pick(asManual = false, full = false) {
-    if (busy) return;
+    if (busy || picking.current) return;
+    picking.current = true;
     setStatus("Opening photos…");
     setError("");
     setBlocked(false);
@@ -102,6 +106,7 @@ export default function Home() {
           : "Couldn’t open your photos. Please try again.",
       );
     } finally {
+      picking.current = false;
       setStatus("");
     }
   }
@@ -172,6 +177,7 @@ export default function Home() {
             manual,
             selection.id,
           );
+          if (task.signal.aborted) return;
           product.saved = true;
           product.uploads = undefined;
           refreshCloset();
@@ -305,7 +311,7 @@ export default function Home() {
           >
             <Image
               source={{ uri: selection.photo.uri }}
-              resizeMode="contain"
+              contentFit="contain"
               style={{ height: "100%", width: "100%" }}
             />
             <ZoomTarget
@@ -316,7 +322,7 @@ export default function Home() {
         ) : (
           <Image
             source={require("../../../assets/onboarding/closet-box.png")}
-            resizeMode="contain"
+            contentFit="contain"
             style={{
               width: "100%",
               height: Math.min(
@@ -373,7 +379,7 @@ export default function Home() {
         {!!error && (
           <Text
             accessibilityRole="alert"
-            className="font-body text-[#903925] text-center"
+            className="font-body text-danger text-center"
           >
             {error}
           </Text>

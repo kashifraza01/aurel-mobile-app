@@ -1,8 +1,9 @@
+import { useColors } from "@/appearance";
 import { Image } from "expo-image";
 import { ImageOff } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { colors } from "@/design-system";
+
 
 type Props = {
   uri: string;
@@ -18,6 +19,7 @@ export function Piece({
   shadow = false,
   onResult,
 }: Props) {
+  const colors = useColors();
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
   const image = {
     source: { uri },

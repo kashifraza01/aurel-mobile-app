@@ -1,0 +1,27 @@
+{
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "apk": {
+      "distribution": "internal",
+      "environment": "preview",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_AUTH_URL": "https://cloudhike.dev/api/auth-service/kashify-26kefh",
+        "EXPO_PUBLIC_AUTH_PUBLISHABLE_KEY": "pk_KKWhSaXuoJ3KEVEpJNHvgttW",
+        "EXPO_PUBLIC_API_URL": "https://wardrobe-kashify-26kefh.apps.cloudhike.dev",
+        "EXPO_PUBLIC_CLOSET_URL": "https://closet-kashify-26kefh.apps.cloudhike.dev"
+      }
+    },
+    "preview": {
+      "extends": "apk",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    }
+  }
+}

@@ -1,3 +1,5 @@
+import { modes, useAppearance, themed, useColors } from "@/appearance";
+
 import { useState } from "react";
 import { Image } from "expo-image";
 import {
@@ -27,12 +29,12 @@ import {
   Trash2,
   type LucideIcon,
 } from "lucide-react-native";
-import { colors as c } from "@/design-system";
+
 import { usePreferences } from "@/onboarding";
 import { requestReset, type Settings } from "@/auth";
 import { request } from "@/closet-api";
 import { policies } from "@/account";
-import { s, Button } from "@/try-on/views";
+import { useTryStyles, Button } from "@/try-on/views";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type Panel =
@@ -54,7 +56,10 @@ export function Row({
   press: () => void;
   danger?: boolean;
 }) {
-  const color = danger ? "#872820" : c.ink;
+  const s = useTryStyles();
+  const styles = useSettingsStyles();
+  const c = useColors();
+  const color = danger ? c.danger : c.ink;
   return (
     <Pressable accessibilityRole="button" onPress={press} style={styles.row}>
       <Icon size={21} color={color} strokeWidth={1.6} />
@@ -76,7 +81,11 @@ export function AccountSettings({
   busy: boolean;
   commit: (fn: () => Promise<void>) => void;
 }) {
+  const s = useTryStyles();
+  const styles = useSettingsStyles();
+  const c = useColors();
   const { user, token, choices, save, logout } = usePreferences();
+  const appearance = useAppearance();
   const [confirm, setConfirm] = useState("");
   const [feedback, setFeedback] = useState("");
   const [notice, setNotice] = useState("");
@@ -140,8 +149,40 @@ export function AccountSettings({
             <View style={styles.row}>
               <Sun color={c.ink} size={21} strokeWidth={1.6} />
               <Text style={[s.copy, { flex: 1 }]}>Appearance</Text>
-              <Text style={s.copy}>Light</Text>
             </View>
+            <View style={s.row}>
+              {modes.map((mode) => (
+                <Pressable
+                  key={mode}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: appearance.mode === mode }}
+                  onPress={() => appearance.change(mode)}
+                  style={{
+                    flex: 1,
+                    minHeight: 44,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: 10,
+                    backgroundColor:
+                      appearance.mode === mode ? c.olive : c.surface,
+                  }}
+                >
+                  <Text
+                    style={[
+                      s.copy,
+                      { color: appearance.mode === mode ? c.cream : c.ink },
+                    ]}
+                  >
+                    {mode}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            {appearance.failed && (
+              <Text style={s.copy}>
+                Couldn’t save appearance on this device.
+              </Text>
+            )}
             <Text
               style={[s.copy, { fontSize: 13, color: c.muted, marginTop: 8 }]}
             >
@@ -204,7 +245,7 @@ export function AccountSettings({
     case "Privacy & data":
       return (
         <>
-          {toggle("showPhoto", "Show my photo on Profile", UserRound)}
+          {toggle("showPhoto", "Show my avatar on Profile", UserRound)}
           <Text style={s.copy}>{policies["Privacy Policy"]}</Text>
           <Text style={s.copy}>
             Style Me sends item names, colors and categories to Gemini. Your
@@ -303,9 +344,7 @@ export function AccountSettings({
             label="Permanently delete account"
             disabled={busy || confirm !== user.email}
             style={
-              confirm === user.email
-                ? { backgroundColor: "#872820" }
-                : undefined
+              confirm === user.email ? { backgroundColor: c.danger } : undefined
             }
             press={() =>
               commit(async () => {
@@ -327,35 +366,42 @@ export function AccountSettings({
       return null;
   }
 }
-export const styles = StyleSheet.create({
-  heading: { fontFamily: "AurelSerif", fontSize: 25, color: c.ink },
-  label: { fontFamily: "AurelBold", fontSize: 14, color: c.ink, marginTop: 5 },
-  input: {
-    fontFamily: "AurelSans",
-    fontSize: 16,
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: "#BAAE9F",
-    color: c.ink,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    minHeight: 44,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    minHeight: 49,
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderColor: c.line,
-    paddingHorizontal: 5,
-  },
-  card: { backgroundColor: c.surface, borderRadius: 10, overflow: "hidden" },
-  danger: {
-    color: "#872820",
-    fontFamily: "AurelSans",
-    fontSize: 16,
-    lineHeight: 23,
-  },
-});
+export const useSettingsStyles = themed((c) =>
+  StyleSheet.create({
+    heading: { fontFamily: "AurelSerif", fontSize: 25, color: c.ink },
+    label: {
+      fontFamily: "AurelBold",
+      fontSize: 14,
+      color: c.ink,
+      marginTop: 5,
+    },
+    input: {
+      fontFamily: "AurelSans",
+      fontSize: 16,
+      borderRadius: 9,
+      borderWidth: 1,
+      borderColor: "#BAAE9F",
+      color: c.ink,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      minHeight: 44,
+    },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+      minHeight: 49,
+      paddingVertical: 6,
+      borderBottomWidth: 1,
+      borderColor: c.line,
+      paddingHorizontal: 5,
+    },
+    card: { backgroundColor: c.surface, borderRadius: 10, overflow: "hidden" },
+    danger: {
+      color: c.danger,
+      fontFamily: "AurelSans",
+      fontSize: 16,
+      lineHeight: 23,
+    },
+  }),
+);

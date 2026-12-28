@@ -1,3 +1,4 @@
+import { useColors } from "@/appearance";
 import { useState, useSyncExternalStore } from "react";
 import {
   Modal,
@@ -7,25 +8,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import {
-  Artwork,
-  Button,
-  ColorSwatch,
-  FabricSwatch,
-  FloatingTabBar,
-  Icon,
-  ListRow,
-  ProductGrid,
-  SearchField,
-  SectionHeading,
-  SelectionTabs,
-  Typography,
-  colors,
-  palette,
-  theme,
-  type Garment,
-  type IconName,
-} from "@/design-system";
+import { Artwork, Button, ColorSwatch, FabricSwatch, FloatingTabBar, Icon, ListRow, ProductGrid, SearchField, SectionHeading, SelectionTabs, Typography, palette, type Garment, type IconName } from "@/design-system";
 
 const categories = ["All", "Tops", "Outerwear"] as const;
 const navigation = [
@@ -112,6 +95,7 @@ const names = Object.keys(palette) as (keyof typeof palette)[];
 const subscribe = () => () => {};
 
 export default function Index() {
+  const colors = useColors();
   const viewport = useWindowDimensions();
   // Keep the first client render consistent with Expo Router's server layout.
   const width = useSyncExternalStore(
@@ -297,7 +281,7 @@ export default function Index() {
         <Modal transparent animationType="fade" onRequestClose={close}>
           <View
             className="flex-1 justify-center items-center p-5"
-            style={[theme, { backgroundColor: colors.ink + "80" }]}
+            style={[{ backgroundColor: colors.ink + "80" }]}
           >
             <View
               className="w-full max-w-[380px] max-h-[90%] rounded-3xl overflow-hidden"

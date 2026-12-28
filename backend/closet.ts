@@ -66,6 +66,7 @@ function fail(message: string, status = 400): never {
 function decode(data: unknown) {
   if (typeof data !== "string" || data.length > 6000000 || !data.length)
     fail("Choose a smaller image.");
+  if (/[^A-Za-z0-9+/=]/.test(data)) fail("Invalid image.");
   return Buffer.from(data, "base64");
 }
 function validate(rows: Detection[], manual: boolean) {
@@ -535,6 +536,7 @@ async function cleanFiles(owner: string) {
             await storage.send(new DeleteObjectCommand({ Bucket, Key }), {
               abortSignal: signal,
             });
+            signatures.delete(Key);
             removed.push(Key);
           } catch {
             // Keep this key queued for the next refresh.
@@ -632,14 +634,7 @@ async function list(owner: string) {
       views: await Promise.all(
         item.views.map(async (view) => ({
           ...view,
-          url: await getSignedUrl(
-            storage,
-            new GetObjectCommand({
-              Bucket,
-              Key: view.url.slice(("s3://" + Bucket + "/").length),
-            }),
-            { expiresIn: 3600 },
-          ),
+          url: await signed(view.url.slice(("s3://" + Bucket + "/").length)),
         })),
       ),
     })),
@@ -755,8 +750,8 @@ type Session = {
   ticket: string;
   created_at: Date;
 };
-const objectKey = (owner: string) =>
-  "tryon/" +
+const objectKey = (owner: string, folder = "tryon") =>
+  folder + "/" +
   createHash("sha256").update(owner).digest("hex") +
   "/" +
   randomUUID() +
@@ -770,10 +765,23 @@ async function readImage(Key: string) {
   const { Body } = await storage.send(new GetObjectCommand({ Bucket, Key }));
   return Buffer.from(await Body!.transformToByteArray());
 }
-const signed = (Key: string) =>
-  getSignedUrl(storage, new GetObjectCommand({ Bucket, Key }), {
+// Immutable, random object keys include an owner-specific prefix. Coalesce
+// concurrent signing and leave at least ten minutes for client-side use.
+const signatures = new Map<string, {until: number; url: Promise<string>}>();
+function signed(Key: string) {
+  const cached = signatures.get(Key);
+  if (cached && cached.until > Date.now()) return cached.url;
+  signatures.delete(Key);
+  if (signatures.size >= 2048) signatures.delete(signatures.keys().next().value!);
+  const url = getSignedUrl(storage, new GetObjectCommand({ Bucket, Key }), {
     expiresIn: 3600,
+  }).catch(error => {
+    signatures.delete(Key);
+    throw error;
   });
+  signatures.set(Key, {until: Date.now() + 50 * 60000, url});
+  return url;
+}
 const discard = (Key: string) =>
   storage
     .send(new DeleteObjectCommand({ Bucket, Key }))
@@ -1250,6 +1258,9 @@ async function tryOn(owner: string, path: string, body?: TryBody) {
   if (!profile) fail("Choose a photo first.");
   const ticket = randomUUID();
   if (path === "/try-on/start") {
+    const active = await db.execute(sql`select id from tryon_sessions
+      where owner_id=${owner} and state in ('queued','running')`);
+    if (active.length) fail("Wait for your current try-on to finish.", 409);
     const plans = await planLooks(
       owner,
       body.ids,
@@ -1314,6 +1325,41 @@ async function tryOn(owner: string, path: string, body?: TryBody) {
   return json(await present(await session()));
 }
 
+async function avatar(owner: string, photo?: unknown) {
+  if (photo === undefined) {
+    const [row] = await db.execute<{ avatar_key: string | null }>(
+      sql`select avatar_key from wardrobe_profiles where user_id=${owner}`,
+    );
+    return json({ avatar_url: row?.avatar_key ? await signed(row.avatar_key) : null });
+  }
+  const key = photo === null ? null : objectKey(owner, "avatars");
+  if (key) {
+    const input = decode(photo);
+    const image = await sharp(input, { limitInputPixels: 5000000 })
+      .rotate().resize(512, 512, { fit: "cover" }).jpeg({ quality: 88 })
+      .toBuffer().catch(() => fail("Choose a valid profile photo.", 422));
+    await putImage(key, image);
+  }
+  try {
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${owner}))`);
+      const [row] = await tx.execute<{ avatar_key: string | null }>(
+        sql`select avatar_key from wardrobe_profiles where user_id=${owner} for update`,
+      );
+      if (!row) fail("Profile unavailable.", 404);
+      if (row.avatar_key)
+        await tx.execute(sql`insert into closet_pending_deletes(owner_id,object_key)
+          values(${owner},${row.avatar_key}) on conflict do nothing`);
+      await tx.execute(sql`update wardrobe_profiles set avatar_key=${key} where user_id=${owner}`);
+    });
+  } catch (error) {
+    if (key) await discard(key);
+    throw error;
+  }
+  await cleanLater(owner);
+  return json({ avatar_url: key ? await signed(key) : null });
+}
+
 async function deleteAccount(owner: string) {
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${owner}))`);
@@ -1327,6 +1373,7 @@ async function deleteAccount(owner: string) {
     const prefix = "s3://" + Bucket + "/";
     await tx.execute(sql`insert into closet_pending_deletes(owner_id,object_key)
       select ${owner},substring(v->>'url' from ${prefix.length + 1}::int) from closet_items, jsonb_array_elements(views) v where owner_id=${owner}
+      union select ${owner},avatar_key from wardrobe_profiles where user_id=${owner} and avatar_key is not null
       union select ${owner},photo from tryon_photos where owner_id=${owner}
       union select ${owner},photo from tryon_sessions where owner_id=${owner}
       union select ${owner},unnest(results) from tryon_sessions where owner_id=${owner}
@@ -1370,12 +1417,15 @@ export default async function handler(req: Request): Promise<Response> {
     const owner = account?.id;
     if (!owner) fail("Please log in again.", 401);
     const path = new URL(req.url).pathname;
+    if (path === "/avatar" && req.method === "GET") return await avatar(owner);
     if (path === "/try-on" && req.method === "GET")
       return await tryOn(owner, path);
     if (path === "/items" && req.method === "GET") return await list(owner);
     if (req.method !== "POST") fail("Unknown route.", 404);
     if (!req.headers.get("content-type")?.startsWith("application/json"))
       fail("Expected JSON.", 415);
+    if (Number(req.headers.get("content-length")) > 12000000)
+      fail("This image is too large. Try a smaller photo.", 413);
     const raw = await req.text();
     if (raw.length > 12000000)
       fail("This image is too large. Try a smaller photo.", 413);
@@ -1384,6 +1434,11 @@ export default async function handler(req: Request): Promise<Response> {
       body = JSON.parse(raw);
     } catch {
       fail("Invalid request.");
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) fail("Expected an object.");
+    if (path === "/avatar") {
+      if (body?.photo === undefined) fail("Missing photo.");
+      return await avatar(owner, body.photo);
     }
     if (path === "/account/delete") {
       if (!account.email || body?.confirmEmail !== account.email)

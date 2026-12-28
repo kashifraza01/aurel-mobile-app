@@ -1,3 +1,4 @@
+import { themed, useColors } from "@/appearance";
 import { LinearGradient } from "expo-linear-gradient";
 import { ChevronLeft, ChevronRight, ImageOff } from "lucide-react-native";
 import { useEffect, useState } from "react";
@@ -21,7 +22,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { Product } from "@/closet-api";
-import { colors } from "@/design-system";
+
 import { photo, productName } from "./products";
 import { Piece } from "./piece";
 import { Rail } from "./rail";
@@ -48,6 +49,8 @@ function Garment({
   selected,
   onSelect,
 }: Motion & Frame & { item: Product; index: number; onSelect: () => void }) {
+  const styles = useLocalStyles();
+  const colors = useColors();
   const active = selected === index;
   const sideUri = photo(item, "side");
   const frontUri = photo(item, "front");
@@ -201,6 +204,8 @@ export function Rack({
   selected: number | null;
   onSelect: (index: number | null) => void;
 }) {
+  const styles = useLocalStyles();
+  const colors = useColors();
   const last = items.length - 1;
   const pitch = Math.max(
     44,
@@ -396,7 +401,7 @@ export function Rack({
     </>
   );
 }
-const styles = StyleSheet.create({
+const useLocalStyles = themed((colors) => StyleSheet.create({
   hanger: {
     position: "absolute",
     transformOrigin: "center top",
@@ -426,7 +431,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 22,
-    backgroundColor: "#fffaf1ed",
+    backgroundColor: colors.surface,
     boxShadow: "0 2px 7px #38190521",
   },
   dots: {
@@ -447,4 +452,4 @@ const styles = StyleSheet.create({
     fontFamily: "AurelSans",
     color: colors.ink,
   },
-});
+}));

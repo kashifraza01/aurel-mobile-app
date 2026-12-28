@@ -1,4 +1,8 @@
-import { useCallback, useState } from "react";
+import { themed, useColors } from "@/appearance";
+import * as Picker from "expo-image-picker";
+import { request, prepare } from "@/closet-api";
+import { Expired } from "@/auth";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
@@ -26,7 +30,7 @@ import {
   ArrowDownAZ,
   ArrowDownWideNarrow,
 } from "lucide-react-native";
-import { colors as c } from "@/design-system";
+
 import { Frame, useFrame, usePreferences, looks } from "@/onboarding";
 import { useSelection } from "@/wardrobe/selection";
 import { useCloset } from "@/use-closet";
@@ -34,8 +38,13 @@ import { photo, productName, lookProducts } from "@/wardrobe/products";
 import { ItemAction } from "@/wardrobe/try-on";
 import { ZoomTarget } from "@/image-zoom";
 import { useTryOn, type Session } from "@/try-on/use-try-on";
-import { s, Button, Carousel, ResultActions } from "@/try-on/views";
-import { Row, AccountSettings, type Panel, styles } from "@/profile/settings";
+import { useTryStyles, Button, Carousel, ResultActions } from "@/try-on/views";
+import {
+  Row,
+  AccountSettings,
+  type Panel,
+  useSettingsStyles,
+} from "@/profile/settings";
 
 type Page =
   | "Profile"
@@ -48,8 +57,12 @@ type Page =
   | Panel;
 
 export default function Profile() {
+  const s = useTryStyles();
+  const styles = useSettingsStyles();
+  const local = useLocalStyles();
+  const c = useColors();
   const { top, width, available } = useFrame();
-  const { user, choices, save, edit } = usePreferences();
+  const { user, choices, save, edit, token, logout } = usePreferences();
   const closet = useCloset();
   const { favorites, ready } = useSelection();
   const t = useTryOn(true);
@@ -63,6 +76,68 @@ export default function Profile() {
   const [pieces, setPieces] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const avatarRequest = useRef<AbortController | null>(null);
+  const freshUntil = useRef(0);
+  const committing = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      avatarRequest.current?.abort();
+    };
+  }, []);
+  const updateAvatar = useCallback(
+    async (mode: "load" | "change" | "remove") => {
+      if (
+        !token ||
+        (mode === "load" &&
+          (Date.now() < freshUntil.current || avatarRequest.current))
+      )
+        return;
+      avatarRequest.current?.abort();
+      const controller = new AbortController();
+      avatarRequest.current = controller;
+      const { signal } = controller;
+      try {
+        let body;
+        if (mode === "change") {
+          const result = await Picker.launchImageLibraryAsync({
+            mediaTypes: ["images"],
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.9,
+          });
+          if (result.canceled || signal.aborted) return;
+          body = { photo: await prepare(result.assets[0]) };
+        } else if (mode === "remove") body = { photo: null };
+        if (signal.aborted) return;
+        const result = await request<{ avatar_url: string | null }>(
+          "/avatar",
+          token,
+          signal,
+          body,
+        );
+        if (signal.aborted) return;
+        setAvatarUrl(result.avatar_url);
+        freshUntil.current = Date.now() + 5 * 60000;
+      } catch (error) {
+        if (signal.aborted) return;
+        if (error instanceof Expired) void logout();
+        else if (mode !== "load") throw error;
+        else setError("Couldn’t load your profile photo.");
+      } finally {
+        if (avatarRequest.current === controller) avatarRequest.current = null;
+      }
+    },
+    [token, logout],
+  );
+  useFocusEffect(
+    useCallback(() => {
+      void updateAvatar("load");
+    }, [updateAvatar]),
+  );
   const busy = pending || !!t.busy;
   const back = useCallback(() => {
     if (busy) return true;
@@ -86,7 +161,8 @@ export default function Profile() {
   };
   const sessions = t.library?.sessions ?? [];
   const photoUrl = t.library?.photo;
-  const savedPieces = closet.items.filter((p) => favorites.includes(p.id));
+  const favoriteIds = new Set(favorites);
+  const savedPieces = closet.items.filter((p) => favoriteIds.has(p.id));
   const all = sessions.flatMap((job) =>
     job.looks.map((look, index) => ({
       job,
@@ -133,16 +209,19 @@ export default function Profile() {
     setPages((prev) => [...prev, next]);
   }
   async function commit(action: () => Promise<void>, close = false) {
-    if (busy) return;
+    if (busy || committing.current) return;
+    committing.current = true;
     setError("");
     setPending(true);
     try {
       await action();
-      if (close) setPages((prev) => prev.slice(0, -1));
+      if (mounted.current && close) setPages((prev) => prev.slice(0, -1));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Please try again.");
+      if (mounted.current)
+        setError(e instanceof Error ? e.message : "Please try again.");
     } finally {
-      setPending(false);
+      committing.current = false;
+      if (mounted.current) setPending(false);
     }
   }
   const changePhoto = () =>
@@ -158,29 +237,18 @@ export default function Profile() {
     <View
       style={[s.panel, { width: size, height: size, borderRadius: size / 2 }]}
     >
-      {settings.showPhoto && photoUrl ? (
+      {settings.showPhoto && avatarUrl ? (
         <Image
-          source={photoUrl}
+          source={avatarUrl}
           cachePolicy="memory"
-          style={{
-            width: size * 2,
-            height: size * 2,
-            position: "absolute",
-            top: 0,
-          }}
-          contentPosition="top"
+          contentFit="cover"
+          style={{ width: size, height: size, borderRadius: size / 2 }}
         />
       ) : (
         <Text
           style={[s.title, { fontSize: size * 0.34, lineHeight: size * 0.48 }]}
         >
-          {user.name
-            .trim()
-            .split(/\s+/)
-            .slice(0, 2)
-            .map((v) => v[0])
-            .join("")
-            .toUpperCase()}
+          A
         </Text>
       )}
     </View>
@@ -413,12 +481,20 @@ export default function Profile() {
             <>
               <View style={{ alignItems: "center", gap: 10 }}>
                 {avatar(132)}
+                {avatarUrl && (
+                  <Button
+                    outline
+                    label="Remove avatar"
+                    disabled={busy}
+                    press={() => commit(() => updateAvatar("remove"))}
+                  />
+                )}
                 <Button
                   outline
-                  label="Change photo"
+                  label={avatarUrl ? "Change avatar" : "Add avatar"}
                   icon={Camera}
-                  disabled={!!t.running}
-                  press={changePhoto}
+                  disabled={busy}
+                  press={() => commit(() => updateAvatar("change"))}
                   style={{ alignSelf: "center", paddingHorizontal: 16 }}
                 />
               </View>
@@ -697,28 +773,30 @@ export default function Profile() {
     </Frame>
   );
 }
-const local = StyleSheet.create({
-  stats: {
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: c.line,
-    paddingVertical: 14,
-    gap: 0,
-  },
-  mark: {
-    position: "absolute",
-    top: 8,
-    right: 8,
-    borderRadius: 8,
-    backgroundColor: c.cream,
-    padding: 6,
-  },
-  segment: {
-    flex: 1,
-    alignItems: "center",
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: c.olive,
-    borderRadius: 6,
-  },
-});
+const useLocalStyles = themed((c) =>
+  StyleSheet.create({
+    stats: {
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.line,
+      paddingVertical: 14,
+      gap: 0,
+    },
+    mark: {
+      position: "absolute",
+      top: 8,
+      right: 8,
+      borderRadius: 8,
+      backgroundColor: c.cream,
+      padding: 6,
+    },
+    segment: {
+      flex: 1,
+      alignItems: "center",
+      paddingVertical: 10,
+      borderWidth: 1,
+      borderColor: c.olive,
+      borderRadius: 6,
+    },
+  }),
+);

@@ -423,7 +423,7 @@ export async function testTryOn(token, other) {
 export async function cleanCloset(sql, owner) {
   const rows =
     await sql`select views from closet_items where owner_id=${owner}`;
-  if (!rows.length) return;
+  const avatars = await sql`select avatar_key from wardrobe_profiles where user_id=${owner} and avatar_key is not null`;
   const storage = new S3Client({
     endpoint: env.S3_ENDPOINT,
     region: env.S3_REGION,
@@ -435,6 +435,10 @@ export async function cleanCloset(sql, owner) {
     },
   });
   const Bucket = env.S3_BUCKET;
+  for (const { avatar_key: Key } of avatars) {
+    assert.ok(Key.startsWith("avatars/"));
+    await storage.send(new DeleteObjectCommand({Bucket, Key}));
+  }
   if (process.argv.includes("--try-on")) {
     const keys =
       await sql`select photo as key from tryon_photos where owner_id=${owner} union select unnest(results) from tryon_sessions where owner_id=${owner}`;

@@ -47,7 +47,7 @@ Authenticated `POST /items/delete` accepts an array of closet IDs in `ids`. It r
 
 In the project root, use a Git-ignored `.env.local`. Copy the project's public Auth URL and publishable key into `EXPO_PUBLIC_AUTH_URL` and `EXPO_PUBLIC_AUTH_PUBLISHABLE_KEY`. Set `EXPO_PUBLIC_API_URL` to `https://wardrobe-kashify-26kefh.apps.cloudhike.dev`. Keep `AUTH_SECRET_KEY`, `DATABASE_URL` and `DIRECT_URL` server-only.
 
-Under **Auth → Providers** enable **Google → Shared**. Add the function origin above to **Sites users can return to** for mobile Google sign-in and password resets. For web Google sign-in, also allow the exact origin of the web app. Use a native build registered for the `kashify` scheme to test Google on a device.
+Under **Auth → Providers** enable **Google → Shared**. Add the function origin above to **Sites users can return to** for mobile Google sign-in and password resets. For web Google sign-in, also allow the exact origin of the web app. Use a native build registered for the `aurel` scheme to test Google on a device.
 
 ## Sessions and preferences
 
@@ -62,3 +62,9 @@ Run `node --env-file=.env.local backend/profile-smoke.mjs` against a test projec
 ## Integration test
 
 Run `node --env-file=.env.local backend/smoke.mjs` against a test project with email verification disabled. All variables must point to the same project. The test creates two temporary users and removes their profiles and accounts on exit. It checks session revocation, input validation, profile isolation and single-use code redemption. Google consent and reset email delivery require separate interactive checks.
+
+### AUREL avatar rollout
+
+Apply `005_avatar.sql` after `004_delete.sql` before deploying the closet function. The authenticated `/avatar` endpoint returns a temporary `avatar_url`. POST a JPEG as base64 in `photo` to replace it or send JSON null in that field to remove it. This is independent of the full-length photo and saved looks. Run `node --env-file=.env.local backend/profile-smoke.mjs --remote` to exercise a disposable account and verify cleanup.
+
+The mobile callback includes `app=aurel`. The callback service retains a fixed legacy scheme for older installations that omit this parameter. Test the custom scheme in an installed build. Use email in Expo Go.

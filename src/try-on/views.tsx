@@ -1,3 +1,4 @@
+import { themed, useColors } from "@/appearance";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -28,14 +29,14 @@ import {
   type LucideIcon,
   X,
 } from "lucide-react-native";
-import { colors as c } from "@/design-system";
+
 import { ZoomTarget } from "@/image-zoom";
 import type { useCloset } from "@/use-closet";
 import { Piece } from "@/wardrobe/piece";
 import { lookProducts, photo, productName } from "@/wardrobe/products";
 import type { Session } from "./use-try-on";
 
-export const s = StyleSheet.create({
+export const useTryStyles = themed((c) => StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   title: {
     fontFamily: "AurelSerif",
@@ -59,7 +60,7 @@ export const s = StyleSheet.create({
     justifyContent: "center",
   },
   pill: {
-    backgroundColor: "#FBF7EFEE",
+    backgroundColor: c.surface,
     borderRadius: 30,
     paddingHorizontal: 14,
     height: 36,
@@ -71,7 +72,7 @@ export const s = StyleSheet.create({
     width: 37,
     height: 37,
     borderRadius: 20,
-    backgroundColor: "#FBF7EFEE",
+    backgroundColor: c.surface,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -90,7 +91,7 @@ export const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-});
+}));
 export function Button({
   label,
   icon: Icon,
@@ -106,6 +107,8 @@ export function Button({
   disabled?: boolean;
   style?: ViewStyle;
 }) {
+  const s = useTryStyles();
+  const c = useColors();
   const color = disabled ? c.muted : outline ? c.ink : c.cream;
   return (
     <Pressable
@@ -124,7 +127,7 @@ export function Button({
           borderRadius: 11,
           borderWidth: outline ? 1 : 0,
           borderColor: "#AD9F88",
-          backgroundColor: disabled ? "#E1D6C6" : outline ? c.cream : c.olive,
+          backgroundColor: disabled ? c.surface : outline ? c.cream : c.olive,
           paddingHorizontal: 6,
         },
         style,
@@ -158,6 +161,7 @@ export function Button({
   );
 }
 export function Empty({ height }: { height: number }) {
+  const s = useTryStyles();
   return (
     <View style={[s.panel, { height, gap: 12 }]}>
       <Svg width="52%" height="64%" viewBox="0 0 155 167">
@@ -206,6 +210,8 @@ export function Portrait({
   height: number;
   scan?: boolean;
 }) {
+  const s = useTryStyles();
+  const c = useColors();
   return (
     <View style={[s.panel, { height }]}>
       <Image
@@ -251,6 +257,8 @@ export function Progress({
   height: number;
   background: () => void;
 }) {
+  const s = useTryStyles();
+  const c = useColors();
   const count = session.count,
     done = session.looks.length;
   return (
@@ -286,7 +294,7 @@ export function Progress({
                 alignItems: "center",
                 justifyContent: "center",
                 backgroundColor:
-                  i < done ? c.olive : i === done ? "#938C70" : "#E5DCCE",
+                  i < done ? c.olive : i === done ? "#938C70" : c.surface,
               }}
             >
               {i < done ? (
@@ -308,6 +316,8 @@ export function Progress({
 type Closet = ReturnType<typeof useCloset>;
 
 function LookPieces({ closet, ids }: { closet: Closet; ids: string[] }) {
+  const s = useTryStyles();
+  const c = useColors();
   const pieces = lookProducts(closet.items, ids);
   return (
     <View style={{ gap: 8 }}>
@@ -369,6 +379,8 @@ export function Carousel({
   favorite: () => void;
   share: () => void;
 }) {
+  const s = useTryStyles();
+  const c = useColors();
   const [width, setWidth] = useState(0);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const looks = session.looks;
@@ -533,6 +545,7 @@ export function ResultActions({
   favorite: () => void;
   share: () => void;
 }) {
+  const s = useTryStyles();
   return (
     <View style={s.row}>
       <Button
@@ -569,6 +582,8 @@ const tips = [
   ],
 ] as const;
 export function Tips({ choose }: { choose: () => void }) {
+  const s = useTryStyles();
+  const c = useColors();
   return (
     <View style={{ gap: 14 }}>
       <Text
@@ -581,7 +596,7 @@ export function Tips({ choose }: { choose: () => void }) {
       </Text>
       {tips.map(([source, title, caption], i) => {
         const Icon = i === 1 ? X : Check,
-          color = i === 1 ? "#843B39" : c.olive;
+          color = i === 1 ? c.danger : c.olive;
         return (
           <View
             key={i}

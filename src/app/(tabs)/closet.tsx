@@ -1,17 +1,18 @@
+import { Image } from "expo-image";
+import { useColors } from "@/appearance";
 import { router } from "expo-router";
 import { Plus, Search, SlidersHorizontal, X } from "lucide-react-native";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from "react-native";
-import { Button, colors, SectionHeading, Typography } from "@/design-system";
+import { Button, SectionHeading, Typography } from "@/design-system";
 import { Frame, looks, useFrame, usePreferences } from "@/onboarding";
 import type { Product } from "@/closet-api";
 import { useCloset } from "@/use-closet";
@@ -120,6 +121,7 @@ function SavedStyles() {
 }
 
 export default function Closet() {
+  const colors = useColors();
   const { top } = useFrame();
   const { items, loading, error, refresh } = useCloset();
   const { favorites } = useSelection();
@@ -132,17 +134,21 @@ export default function Closet() {
   const [deleting, setDeleting] = useState(false);
   const current = items.find((item) => item.id === preview);
   const needle = query.trim().toLowerCase();
-  const visible = items.filter(
-    (item) =>
-      (!liked || favorites.includes(item.id)) &&
-      (group === "All" || category(item) === group) &&
-      (!needle ||
-        [productName(item), item.category, category(item)]
-          .join(" ")
-          .toLowerCase()
-          .includes(needle)),
-  );
-  if (alpha) visible.sort((a, b) => a.name.localeCompare(b.name));
+  const visible = useMemo(() => {
+    const saved = new Set(favorites);
+    const matches = items.filter(
+      (item) =>
+        (!liked || saved.has(item.id)) &&
+        (group === "All" || category(item) === group) &&
+        (!needle ||
+          [productName(item), item.category, category(item)]
+            .join(" ")
+            .toLowerCase()
+            .includes(needle)),
+    );
+    if (alpha) matches.sort((a, b) => a.name.localeCompare(b.name));
+    return matches;
+  }, [items, favorites, liked, group, needle, alpha]);
 
   function chip(label: string, active: boolean, press: () => void) {
     return (
@@ -170,6 +176,9 @@ export default function Closet() {
   return (
     <Frame>
       <FlatList
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={5}
         style={{ flex: 1 }}
         data={visible}
         numColumns={2}

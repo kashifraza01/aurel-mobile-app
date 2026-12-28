@@ -1,3 +1,5 @@
+import { Image } from "expo-image";
+import { themed, useColors } from "@/appearance";
 import { router } from "expo-router";
 import {
   ArrowRight,
@@ -11,7 +13,6 @@ import {
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -22,7 +23,7 @@ import {
 } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import type { Product } from "@/closet-api";
-import { Button, colors } from "@/design-system";
+import { Button } from "@/design-system";
 import { Frame, useFrame } from "@/onboarding";
 import { ZoomTarget } from "@/image-zoom";
 import { filterProducts, isAccessory, photo, productName } from "./products";
@@ -53,6 +54,8 @@ function Round({
   onPress: () => void;
   solid?: boolean;
 }) {
+  const styles = useLocalStyles();
+  const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
@@ -79,6 +82,7 @@ export function Detail({
   close: () => void;
   refresh: () => void;
 }) {
+  const styles = useLocalStyles();
   const { top, bottom } = useFrame();
   const reduced = useReducedMotion();
   const [side, setSide] = useState(false);
@@ -151,6 +155,8 @@ function Collection({
   accessory: boolean;
   refresh: () => void;
 }) {
+  const styles = useLocalStyles();
+  const colors = useColors();
   const [selected, select] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [area, setArea] = useState({ width: 0, height: 0 });
@@ -169,7 +175,7 @@ function Collection({
               ? require("../../assets/wardrobe/shelves.png")
               : require("../../assets/wardrobe/wall.png")
           }
-          resizeMode="stretch"
+          contentFit="fill"
           style={styles.background}
         />
         {area.width > 0 &&
@@ -232,6 +238,8 @@ export function Wardrobe({
   onDismiss,
   refresh,
 }: Props) {
+  const styles = useLocalStyles();
+  const colors = useColors();
   const { top, width, available } = useFrame();
   const { outfit } = useSelection();
   const [accessory, setAccessory] = useState(() => items.every(isAccessory));
@@ -423,7 +431,7 @@ export function Wardrobe({
   );
 }
 
-const styles = StyleSheet.create({
+const useLocalStyles = themed((colors) => StyleSheet.create({
   header: { paddingHorizontal: 19, paddingBottom: 16 },
   brandRow: { alignItems: "center", justifyContent: "center", minHeight: 46 },
   brand: {
@@ -463,7 +471,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     borderWidth: 1,
     borderColor: "#ddcfbd",
-    backgroundColor: "#f4ede3",
+    backgroundColor: colors.surface,
   },
   filter: {
     flex: 1,
@@ -494,7 +502,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 302,
     overflow: "hidden",
-    backgroundColor: "#eddbc6",
+    backgroundColor: colors.surface,
   },
   background: { position: "absolute", width: "100%", height: "100%" },
   caption: {
@@ -555,4 +563,4 @@ const styles = StyleSheet.create({
   },
   preview: { flexGrow: 1, minHeight: 220, marginVertical: 14 },
   reload: { minHeight: 44, justifyContent: "center", alignItems: "center" },
-});
+}));

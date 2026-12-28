@@ -1,3 +1,4 @@
+import { useColors } from "@/appearance";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -21,7 +22,7 @@ import {
   Info,
   RefreshCw,
 } from "lucide-react-native";
-import { colors as c } from "@/design-system";
+
 import { ZoomTarget } from "@/image-zoom";
 import { Frame, useFrame } from "@/onboarding";
 import { useCloset } from "@/use-closet";
@@ -31,18 +32,11 @@ import { photo } from "@/wardrobe/products";
 import { Review } from "@/style-me/collage";
 import { selectionIds } from "@/style-me/looks";
 import { useTryOn } from "@/try-on/use-try-on";
-import {
-  Button,
-  Carousel,
-  ResultActions,
-  Empty,
-  Portrait,
-  Progress,
-  s,
-  Tips,
-} from "@/try-on/views";
+import { Button, Carousel, ResultActions, Empty, Portrait, Progress, useTryStyles, Tips } from "@/try-on/views";
 
 export default function TryOn() {
+  const s = useTryStyles();
+  const c = useColors();
   const t = useTryOn();
   const { outfit, ready, curated } = useSelection();
   const [manualFor, setManualFor] = useState<typeof curated>();
@@ -754,7 +748,7 @@ export default function TryOn() {
             style={[
               StyleSheet.absoluteFill,
               {
-                backgroundColor: "#F8F5EECC",
+                backgroundColor: c.surface,
                 alignItems: "center",
                 justifyContent: "center",
                 gap: 10,

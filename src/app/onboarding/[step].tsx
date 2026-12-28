@@ -1,9 +1,10 @@
+import { useColors } from "@/appearance";
 import { Image as Portrait } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
-import { Button, Icon, colors } from "@/design-system";
+import { Button, Icon } from "@/design-system";
 import { Frame, looks, useFrame, usePreferences } from "@/onboarding";
 
 const steps = [
@@ -72,6 +73,7 @@ const occasions = [
 ] as const;
 
 function Mark({ checked = true }) {
+  const colors = useColors();
   return (
     <View
       className={
@@ -224,7 +226,7 @@ export default function Onboarding() {
                   locations={[0, 0.56, 1]}
                   style={{ flex: 1, justifyContent: "flex-end", padding: 13 }}
                 >
-                  <Text className="text-white font-display text-[25px]">
+                  <Text className="text-[#FFFFFF] font-display text-[25px]">
                     {name}
                   </Text>
                 </LinearGradient>

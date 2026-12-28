@@ -1,3 +1,4 @@
+import { themed, useColors } from "@/appearance";
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -18,7 +19,7 @@ import {
   Sparkles,
 } from "lucide-react-native";
 import { Frame, useFrame, usePreferences } from "@/onboarding";
-import { colors as c } from "@/design-system";
+
 import { Expired } from "@/auth";
 import { ImportError, request } from "@/closet-api";
 import { useCloset } from "@/use-closet";
@@ -26,7 +27,7 @@ import { useSelection } from "@/wardrobe/selection";
 import { lookProducts, productName } from "@/wardrobe/products";
 import { Collage } from "@/style-me/collage";
 import { styleAction } from "@/style-me/action";
-import { s } from "@/try-on/views";
+import { useTryStyles } from "@/try-on/views";
 
 const occasions = [
   ["Brunch", require("@/assets/style-me/brunch.jpg")],
@@ -46,12 +47,43 @@ const vibes = ["Relaxed", "Chic", "Minimal", "Bold", "Elegant"];
 type Suggestions = { looks: string[][]; tips?: string[] };
 
 export default function StyleMe() {
+  const { choices } = usePreferences();
+  // Only reset the draft when saved preferences actually change.
+  return <StyleDraft key={JSON.stringify(choices)} />;
+}
+
+function StyleDraft() {
+  const s = useTryStyles();
+  const styles = useLocalStyles();
+  const c = useColors();
   const { top, width, available } = useFrame();
-  const { token, logout } = usePreferences();
+  const { token, logout, choices } = usePreferences();
   const closet = useCloset();
   const { ready, setCurated, curated } = useSelection();
-  const [vibe, setVibe] = useState("Chic");
-  const [occasion, setOccasion] = useState("Brunch");
+  const [vibe, setVibe] = useState(
+    () =>
+      choices.styles.find((value) => vibes.includes(value)) ??
+      (
+        {
+          Classic: "Elegant",
+          Tailored: "Chic",
+          Casual: "Relaxed",
+          Sporty: "Relaxed",
+          Bohemian: "Bold",
+        } as Record<string, string>
+      )[choices.styles[0]] ??
+      "Chic",
+  );
+  const [occasion, setOccasion] = useState(
+    () =>
+      choices.occasions.find((value) =>
+        occasions.some(([name]) => name === value),
+      ) ??
+      ({ Active: "Gym", Events: "Party" } as Record<string, string>)[
+        choices.occasions[0]
+      ] ??
+      "Brunch",
+  );
   const [expanded, expand] = useState(false);
   const [advice, setAdvice] = useState(false);
   const [data, setData] = useState<Suggestions>();
@@ -232,7 +264,7 @@ export default function StyleMe() {
                 />
                 <Text
                   style={{
-                    color: c.cream,
+                    color: "#F8F5EE",
                     fontFamily: "AurelItalic",
                     fontSize: 40,
                   }}
@@ -242,13 +274,18 @@ export default function StyleMe() {
                 <Text
                   style={[
                     s.copy,
-                    { color: c.cream, width: "55%", marginTop: 5 },
+                    { color: "#F8F5EE", width: "55%", marginTop: 5 },
                   ]}
                 >
                   Set the mood, occasion, and let AUREL style you.
                 </Text>
               </View>
               <View style={{ paddingHorizontal: 19 }}>
+                {!!(choices.styles.length + choices.palette.length) && (
+                  <Text style={[s.copy, { color: c.muted, marginBottom: 10 }]}>
+                    {[...choices.styles, ...choices.palette].join(" · ")}
+                  </Text>
+                )}
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -523,73 +560,75 @@ export default function StyleMe() {
     </Frame>
   );
 }
-const styles = StyleSheet.create({
-  heading: { fontFamily: "AurelSerif", fontSize: 25, color: c.ink },
-  chip: {
-    borderWidth: 1,
-    borderColor: c.taupe,
-    backgroundColor: c.white,
-    borderRadius: 24,
-    minHeight: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  small: { fontFamily: "AurelSans", fontSize: 14, color: c.ink },
-  light: { color: c.white, fontFamily: "AurelBold" },
-  tile: {
-    backgroundColor: c.surface,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: c.surface,
-    overflow: "hidden",
-  },
-  switch: {
-    borderRadius: 25,
-    borderWidth: 1,
-    borderColor: c.taupe,
-    backgroundColor: c.white,
-    flexDirection: "row",
-    padding: 3,
-  },
-  mode: {
-    flex: 1,
-    borderRadius: 25,
-    minHeight: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  active: { backgroundColor: c.olive, borderColor: c.olive },
-  inactive: { backgroundColor: c.muted },
-  action: {
-    backgroundColor: c.olive,
-    borderRadius: 28,
-    minHeight: 50,
-    paddingVertical: 10,
-    overflow: "hidden",
-    flexDirection: "row",
-    gap: 10,
-    paddingHorizontal: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  card: {
-    borderRadius: 12,
-    backgroundColor: c.surface,
-    borderWidth: 2,
-    borderColor: "transparent",
-    padding: 2,
-  },
-  check: {
-    position: "absolute",
-    top: 7,
-    right: 7,
-    borderRadius: 13,
-    width: 24,
-    height: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: c.taupe,
-    backgroundColor: c.cream,
-  },
-});
+const useLocalStyles = themed((c) =>
+  StyleSheet.create({
+    heading: { fontFamily: "AurelSerif", fontSize: 25, color: c.ink },
+    chip: {
+      borderWidth: 1,
+      borderColor: c.taupe,
+      backgroundColor: c.white,
+      borderRadius: 24,
+      minHeight: 40,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    small: { fontFamily: "AurelSans", fontSize: 14, color: c.ink },
+    light: { color: c.white, fontFamily: "AurelBold" },
+    tile: {
+      backgroundColor: c.surface,
+      borderRadius: 10,
+      borderWidth: 2,
+      borderColor: c.surface,
+      overflow: "hidden",
+    },
+    switch: {
+      borderRadius: 25,
+      borderWidth: 1,
+      borderColor: c.taupe,
+      backgroundColor: c.white,
+      flexDirection: "row",
+      padding: 3,
+    },
+    mode: {
+      flex: 1,
+      borderRadius: 25,
+      minHeight: 40,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    active: { backgroundColor: c.olive, borderColor: c.olive },
+    inactive: { backgroundColor: c.muted },
+    action: {
+      backgroundColor: c.olive,
+      borderRadius: 28,
+      minHeight: 50,
+      paddingVertical: 10,
+      overflow: "hidden",
+      flexDirection: "row",
+      gap: 10,
+      paddingHorizontal: 16,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    card: {
+      borderRadius: 12,
+      backgroundColor: c.surface,
+      borderWidth: 2,
+      borderColor: "transparent",
+      padding: 2,
+    },
+    check: {
+      position: "absolute",
+      top: 7,
+      right: 7,
+      borderRadius: 13,
+      width: 24,
+      height: 24,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1,
+      borderColor: c.taupe,
+      backgroundColor: c.cream,
+    },
+  }),
+);

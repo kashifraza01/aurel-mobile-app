@@ -5,23 +5,32 @@ import { listItems } from "./closet-api";
 import { useSelection } from "./wardrobe/selection";
 import { usePreferences } from "./onboarding";
 
-// Reissue signed URLs on focus or after an import, keeping the current
-// collection visible during a refresh.
+// Share recent results across focused tabs. Mutations and pull-to-refresh bypass the window.
 export function useCloset(enabled = true) {
   const { token, logout, closetRevision, refreshCloset } = usePreferences();
-  const { items, setItems } = useSelection();
+  const { items, setItems, lastFetch } = useSelection();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   useFocusEffect(
     useCallback(() => {
       if (!token || !enabled) return;
+      if (
+        lastFetch.current.revision === closetRevision &&
+        Date.now() - lastFetch.current.at < 30000
+      ) {
+        setLoading(false);
+        setError(false);
+        return;
+      }
       const controller = new AbortController();
       const { signal } = controller;
       setLoading(true);
       setError(false);
       listItems(token, signal, closetRevision)
         .then((result) => {
-          if (!signal.aborted) setItems(result.items);
+          if (signal.aborted) return;
+          lastFetch.current = { revision: closetRevision, at: Date.now() };
+          setItems(result.items);
         })
         .catch((e) => {
           if (signal.aborted) return;
@@ -32,7 +41,7 @@ export function useCloset(enabled = true) {
           if (!signal.aborted) setLoading(false);
         });
       return () => controller.abort();
-    }, [token, closetRevision, logout, setItems, enabled]),
+    }, [token, closetRevision, logout, setItems, enabled, lastFetch]),
   );
   return { items, loading, error, refresh: refreshCloset };
 }

@@ -75,6 +75,19 @@ try {
       .jpeg()
       .toBuffer()
   ).toString("base64");
+  assert.equal((await call("/avatar")).avatar_url, null);
+  await call("/avatar", {photo: "invalid!"}, 400);
+  const first = (await call("/avatar", {photo: image})).avatar_url;
+  assert.ok((await fetch(first)).ok);
+  assert.equal((await call("/try-on")).photo, null);
+  const second = (await call("/avatar", {photo: image})).avatar_url;
+  assert.ok(!(await fetch(first)).ok);
+  assert.ok((await fetch(second)).ok);
+  await call("/avatar", {photo: null});
+  assert.ok(!(await fetch(second)).ok);
+  assert.equal((await call("/avatar")).avatar_url, null);
+  const avatar = (await call("/avatar", {photo: image})).avatar_url;
+  assert.ok((await fetch((await call("/avatar")).avatar_url)).ok);
   await call(
     "/items",
     {
@@ -99,6 +112,7 @@ try {
   assert.ok((await fetch(url)).ok);
   await call("/account/delete", { confirmEmail: email });
   deleted = true;
+  assert.ok(!(await fetch(avatar)).ok);
   assert.equal((await fetch(url)).ok, false);
   assert.equal(
     (await sql`select user_id from wardrobe_profiles where user_id=${id}`)

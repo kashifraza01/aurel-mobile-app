@@ -1,3 +1,4 @@
+import { themed, useColors } from "@/appearance";
 import { Image, useImage, type ImageRef } from "expo-image";
 import { Minus, Plus, X, ZoomIn } from "lucide-react-native";
 import { useState } from "react";
@@ -26,7 +27,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors as c } from "./design-system";
+
 import { fitImage, zoomAt, type Size, type Transform } from "./zoom-geometry";
 
 type Photo = { uri: string; label: string };
@@ -34,6 +35,8 @@ type Photo = { uri: string; label: string };
 // Place over a large preview. Only mount the high resolution copy while open.
 // The outer image keeps its parent ScrollView's normal swipe behavior.
 export function ZoomTarget({ uri, label }: Photo) {
+  const styles = useLocalStyles();
+  const c = useColors();
   const [open, setOpen] = useState(false);
   const reduced = useReducedMotion();
   const close = () => setOpen(false);
@@ -67,6 +70,8 @@ export function ZoomTarget({ uri, label }: Photo) {
 }
 
 function Viewer({ uri, label, close }: Photo & { close: () => void }) {
+  const styles = useLocalStyles();
+  const c = useColors();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [retry, setRetry] = useState<() => void>();
@@ -133,6 +138,8 @@ function Viewer({ uri, label, close }: Photo & { close: () => void }) {
 const identity: Transform = { scale: 1, x: 0, y: 0 };
 
 function InteractivePhoto({ image }: { image: ImageRef }) {
+  const styles = useLocalStyles();
+  const c = useColors();
   const [view, setView] = useState<Size>({ width: 0, height: 0 });
   const fitted = fitImage(view, image);
   const current = useSharedValue(identity);
@@ -268,7 +275,7 @@ function InteractivePhoto({ image }: { image: ImageRef }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useLocalStyles = themed((c) => StyleSheet.create({
   target: {
     ...StyleSheet.absoluteFill,
     alignItems: "flex-end",
@@ -279,7 +286,7 @@ const styles = StyleSheet.create({
     height: 40,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FBF7EFF5",
+    backgroundColor: c.surface,
     borderRadius: 22,
     borderWidth: 1,
     borderColor: "#493D2726",
@@ -314,7 +321,7 @@ const styles = StyleSheet.create({
     padding: 4,
     gap: 6,
     borderRadius: 30,
-    backgroundColor: "#FCF9F1F5",
+    backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.line,
   },
@@ -334,4 +341,4 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 22,
   },
-});
+}));

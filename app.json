@@ -1,20 +1,21 @@
 {
   "expo": {
-    "name": "Kashify",
+    "name": "AUREL",
     "slug": "Kashify",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "kashify",
+    "scheme": "aurel",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "com.aurel.app"
     },
     "android": {
+      "package": "com.aurel.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#545632",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
@@ -29,7 +30,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#545632",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
@@ -38,7 +39,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "AUREL uses selected photos for closet imports and virtual try-on.",
+          "photosPermission": "AUREL uses selected photos for your avatar, closet and virtual try-on.",
           "cameraPermission": "Take a full-length photo to preview your outfits in AUREL.",
           "microphonePermission": false
         }
@@ -48,6 +49,17 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "2361b678-5708-4922-aa6b-de536520b002"
+      }
+    },
+    "owner": "kashifraza01"
   }
 }

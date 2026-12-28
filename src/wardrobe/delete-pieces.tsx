@@ -1,3 +1,4 @@
+import { themed, useColors } from "@/appearance";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -11,15 +12,15 @@ import {
 import { Check, Trash2, X } from "lucide-react-native";
 import { deletePieces, ImportError, type Product } from "@/closet-api";
 import { Expired } from "@/auth";
-import { colors as c } from "@/design-system";
+
 import { useFrame, usePreferences } from "@/onboarding";
 import { useSelection } from "./selection";
 import { Piece } from "./piece";
 import { photo, productName } from "./products";
 
-const red = "#893B32";
-
 export function DeleteButton({ onPress }: { onPress: () => void }) {
+  const styles = useLocalStyles();
+  const c = useColors();
   return (
     <Pressable
       accessibilityLabel="Delete pieces or outfits"
@@ -27,7 +28,7 @@ export function DeleteButton({ onPress }: { onPress: () => void }) {
       style={styles.icon}
       onPress={onPress}
     >
-      <Trash2 size={21} color={red} strokeWidth={1.7} />
+      <Trash2 size={21} color={c.danger} strokeWidth={1.7} />
     </Pressable>
   );
 }
@@ -41,6 +42,8 @@ export function DeletePieces({
   close: () => void;
   done: () => void;
 }) {
+  const styles = useLocalStyles();
+  const c = useColors();
   const { items, ready, forget } = useSelection();
   const { token, logout } = usePreferences();
   const { top, bottom } = useFrame();
@@ -154,9 +157,12 @@ export function DeletePieces({
                   setConfirm(true);
                 }}
               >
-                <Trash2 size={17} color={red} />
+                <Trash2 size={17} color={c.danger} />
                 <Text
-                  style={[styles.copy, { color: red, fontFamily: "AurelBold" }]}
+                  style={[
+                    styles.copy,
+                    { color: c.danger, fontFamily: "AurelBold" },
+                  ]}
                 >
                   Delete all
                 </Text>
@@ -164,6 +170,9 @@ export function DeletePieces({
             </View>
           )}
           <FlatList
+            initialNumToRender={6}
+            maxToRenderPerBatch={6}
+            windowSize={5}
             key={confirm ? "review" : "select"}
             style={{ flex: 1 }}
             data={available}
@@ -240,7 +249,7 @@ export function DeletePieces({
           {!!error && (
             <Text
               accessibilityRole="alert"
-              style={[styles.copy, { color: red }]}
+              style={[styles.copy, { color: c.danger }]}
             >
               {error}
             </Text>
@@ -273,7 +282,7 @@ export function DeletePieces({
               disabled={!ready || busy || !count}
               style={[
                 styles.action,
-                { backgroundColor: count && ready ? red : c.line },
+                { backgroundColor: count && ready ? c.danger : c.line },
               ]}
               onPress={() => (confirm ? remove() : setConfirm(true))}
             >
@@ -306,71 +315,78 @@ export function DeletePieces({
     </Modal>
   );
 }
-const styles = StyleSheet.create({
-  overlay: { flex: 1, alignItems: "center", backgroundColor: "#221C17AA" },
-  panel: {
-    flex: 1,
-    width: "100%",
-    maxWidth: 480,
-    backgroundColor: c.cream,
-    paddingHorizontal: 20,
-    gap: 12,
-  },
-  row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  heading: { fontFamily: "AurelSerif", fontSize: 32, flex: 1, color: c.ink },
-  copy: { fontFamily: "AurelSans", fontSize: 15, lineHeight: 21, color: c.ink },
-  card: {
-    paddingVertical: 10,
-    borderBottomColor: c.line,
-    borderBottomWidth: 1,
-  },
-  icon: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  deleteAll: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-    borderRadius: 22,
-    minHeight: 44,
-    paddingHorizontal: 15,
-    backgroundColor: "#F3E4DD",
-  },
-  image: {
-    width: 64,
-    height: 74,
-    backgroundColor: c.surface,
-    borderRadius: 10,
-    overflow: "hidden",
-  },
-  box: {
-    width: 24,
-    height: 24,
-    borderWidth: 1,
-    borderColor: c.olive,
-    borderRadius: 6,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  link: { alignItems: "center", justifyContent: "center", minHeight: 44 },
-  cancel: {
-    flex: 1,
-    borderColor: c.taupe,
-    borderWidth: 1,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 50,
-  },
-  action: {
-    flex: 1.8,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 50,
-    padding: 8,
-  },
-});
+const useLocalStyles = themed((c) =>
+  StyleSheet.create({
+    overlay: { flex: 1, alignItems: "center", backgroundColor: "#221C17AA" },
+    panel: {
+      flex: 1,
+      width: "100%",
+      maxWidth: 480,
+      backgroundColor: c.cream,
+      paddingHorizontal: 20,
+      gap: 12,
+    },
+    row: { flexDirection: "row", alignItems: "center", gap: 12 },
+    heading: { fontFamily: "AurelSerif", fontSize: 32, flex: 1, color: c.ink },
+    copy: {
+      fontFamily: "AurelSans",
+      fontSize: 15,
+      lineHeight: 21,
+      color: c.ink,
+    },
+    card: {
+      paddingVertical: 10,
+      borderBottomColor: c.line,
+      borderBottomWidth: 1,
+    },
+    icon: {
+      width: 44,
+      height: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    deleteAll: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 7,
+      borderRadius: 22,
+      minHeight: 44,
+      paddingHorizontal: 15,
+      backgroundColor: c.surface,
+    },
+    image: {
+      width: 64,
+      height: 74,
+      backgroundColor: c.surface,
+      borderRadius: 10,
+      overflow: "hidden",
+    },
+    box: {
+      width: 24,
+      height: 24,
+      borderWidth: 1,
+      borderColor: c.olive,
+      borderRadius: 6,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    link: { alignItems: "center", justifyContent: "center", minHeight: 44 },
+    cancel: {
+      flex: 1,
+      borderColor: c.taupe,
+      borderWidth: 1,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+      minHeight: 50,
+    },
+    action: {
+      flex: 1.8,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+      minHeight: 50,
+      padding: 8,
+    },
+  }),
+);

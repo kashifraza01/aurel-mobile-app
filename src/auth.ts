@@ -93,7 +93,21 @@ export async function profile(
     throw new Expired("Your session expired. Log in again.");
   if (!r.ok)
     throw new AuthError("Your wardrobe is unavailable. Please try again.");
-  return r.json();
+  const result: Profile = await r.json();
+  if (result.preferences) {
+    // Older responses may contain additional fields alongside the three lists.
+    const list = (value: unknown) =>
+      Array.isArray(value)
+        ? [...new Set(value.filter((v): v is string => typeof v === "string"))]
+        : [];
+    const { styles, palette, occasions } = result.preferences;
+    result.preferences = {
+      styles: list(styles),
+      palette: list(palette),
+      occasions: list(occasions),
+    };
+  }
+  return result;
 }
 export async function keep(token: string | null) {
   if (!native) return;
@@ -134,13 +148,16 @@ export async function google() {
     Crypto.CryptoDigestAlgorithm.SHA256,
     verifier,
   );
-  const redirect = "kashify://login";
+  const redirect = "aurel://login";
   const result = await WebBrowser.openAuthSessionAsync(
-    start(api + "/google?challenge=" + challenge),
+    start(api + "/google?app=aurel&challenge=" + challenge),
     redirect,
   );
   if (result.type !== "success") return;
-  const code = new URL(result.url).searchParams.get("code");
+  const callback = new URL(result.url);
+  if (callback.protocol !== "aurel:" || callback.hostname !== "login")
+    throw new AuthError("Unexpected login callback.");
+  const code = callback.searchParams.get("code");
   if (!code) throw new AuthError("Google sign-in failed. Please try again.");
   const r = await send(api + "/exchange", {
     method: "POST",

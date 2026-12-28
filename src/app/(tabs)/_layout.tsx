@@ -1,3 +1,4 @@
+import { useColors } from "@/appearance";
 import { Tabs } from "expo-router";
 import {
   House,
@@ -7,7 +8,7 @@ import {
   Sparkles,
 } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors } from "@/design-system";
+
 import { usePreferences } from "@/onboarding";
 import { SelectionProvider } from "@/wardrobe/selection";
 
@@ -20,6 +21,7 @@ const tabs = [
 ] as const;
 
 export default function TabLayout() {
+  const colors = useColors();
   const bottom = Math.max(8, useSafeAreaInsets().bottom);
   const { user } = usePreferences();
   if (!user) return null;

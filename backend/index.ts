@@ -147,7 +147,9 @@ function page(reset: boolean) {
  const r=await fetch("/grant",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({challenge:params.get("challenge")})});
  if(!r.ok)throw Error();
  const {code}=await r.json();
- const a=document.createElement("a");a.href="kashify://login?code="+encodeURIComponent(code);
+ // Older installed clients did not send a scheme. Never accept an arbitrary return URI.
+ const scheme=params.get("app")==="aurel"?"aurel":"kashify";
+ const a=document.createElement("a");a.href=scheme+"://login?code="+encodeURIComponent(code);
  a.textContent="Return to AUREL";document.body.append(a);msg.textContent="Sign-in complete.";location.replace(a.href);
  }catch{msg.textContent="Sign-in failed. Close this page and try again."}
  })();`
@@ -185,12 +187,16 @@ export default async function handler(req: Request): Promise<Response> {
       } catch {
         return json(null, 400);
       }
-      if (!body || typeof body !== "object") return json(null, 400);
+      if (!body || typeof body !== "object" || Array.isArray(body)) return json(null, 400);
     }
     if (method === "POST" && path === "/exchange")
       return await exchange(body.code, body.verifier);
     if (method === "POST" && path === "/reset") {
+      if (typeof body.token !== "string" || !body.token ||
+        typeof body.newPassword !== "string" || body.newPassword.length < 8)
+        return json(null, 400);
       const r = await fetch(process.env.AUTH_URL + "/reset-password", {
+        signal: AbortSignal.timeout(10000),
         method,
         headers: authHeaders,
         body: JSON.stringify({

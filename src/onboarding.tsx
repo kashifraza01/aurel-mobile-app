@@ -10,6 +10,8 @@ import {
 import {
   createContext,
   useContext,
+  useCallback,
+  useRef,
   useEffect,
   useState,
   useSyncExternalStore,
@@ -62,7 +64,12 @@ function useProfile() {
           setSession({ token, user });
         }
       } catch (e) {
-        if (e instanceof Expired) await keep(null).catch(() => {});
+        if (active && e instanceof Expired)
+          await Promise.allSettled([
+            keep(null),
+            Image.clearMemoryCache(),
+            Image.clearDiskCache(),
+          ]);
         else if (active) setFailed(true);
       } finally {
         if (active) setLoading(false);
@@ -79,8 +86,13 @@ function useProfile() {
     setChoices(user.preferences ?? initial);
     setSession({ token, user });
   }
-  async function logout() {
-    const token = session?.token;
+  const token = session?.token;
+  const email = session?.user.email;
+  const saving = useRef(false);
+  const epoch = useRef(0);
+  const logout = useCallback(async () => {
+    epoch.current++;
+    setLoading(true);
     setEditing(false);
     setSession(null);
     setChoices(initial);
@@ -89,11 +101,12 @@ function useProfile() {
     if (token) void emailAuth("sign-out", {}, token).catch(() => {});
     await Promise.allSettled([
       keep(null).catch(() => setFailed(true)),
-      AsyncStorage.removeItem("aurel.try-on.pending." + session?.user.email),
+      AsyncStorage.removeItem("aurel.try-on.pending." + email),
       Image.clearMemoryCache(),
       Image.clearDiskCache(),
     ]);
-  }
+    setLoading(false);
+  }, [token, email]);
   function reload() {
     setLoading(true);
     setFailed(false);
@@ -115,9 +128,13 @@ function useProfile() {
     changes?: { name?: string; settings?: Settings },
   ) {
     if (!session) throw new Expired();
+    if (saving.current) throw new Error("A profile update is in progress.");
+    saving.current = true;
+    const currentEpoch = epoch.current;
     try {
       const user = await profile(session.token, values, changes);
-      if (changes && !user.settings)
+      if (epoch.current !== currentEpoch) return;
+      if (!user.preferences || (changes?.settings && !user.settings))
         throw new Error("Profile update unavailable.");
       setEditing(false);
       setChoices(user.preferences ?? values);
@@ -125,20 +142,30 @@ function useProfile() {
         current?.token === session.token ? { ...current, user } : current,
       );
     } catch (e) {
-      if (e instanceof Expired) await logout();
+      if (epoch.current === currentEpoch && e instanceof Expired)
+        await logout();
       throw e;
+    } finally {
+      saving.current = false;
     }
   }
   function discard() {
     setEditing(false);
     setChoices(session?.user.preferences ?? initial);
   }
+  const refreshCloset = useCallback(
+    () => setClosetRevision((revision) => revision + 1),
+    [],
+  );
   return {
-    token: session?.token,
+    token,
     closetRevision,
-    refreshCloset: () => setClosetRevision((revision) => revision + 1),
+    refreshCloset,
     editing,
-    edit: () => setEditing(true),
+    edit: () => {
+      setChoices(session?.user.preferences ?? initial);
+      setEditing(true);
+    },
     choices,
     toggle,
     save,
