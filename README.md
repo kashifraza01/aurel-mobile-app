@@ -1,56 +1,85 @@
-# Welcome to your Expo app 👋
+# AUREL · AI Wardrobe & Virtual Try-On
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+AUREL helps you build an outfit from clothes you already own. Import a wardrobe photo, choose an occasion and a mood, then preview a look on your own photo.
 
-## Get started
+**[Explore the interactive portfolio](https://aurel-portfolio-theta.vercel.app/)** · [Watch the 45-second film](https://aurel-portfolio-theta.vercel.app/assets/aurel.mp4?v=2) · [Browse 13 design boards](https://aurel-portfolio-theta.vercel.app/#boards)
 
-1. Install dependencies
+[![AUREL mobile design showing a clothing grid and a styled outfit](https://aurel-portfolio-theta.vercel.app/assets/share.jpg)](https://aurel-portfolio-theta.vercel.app/)
 
-   ```bash
-   npm install
-   ```
+This repository contains the **React Native app and backend functions**. The [portfolio website](https://github.com/kashifraza01/aurel-portfolio) runs separately on Vercel. Its walkthrough uses sample images and simulated interactions, so you can [compare two looks](https://aurel-portfolio-theta.vercel.app/#compare) without signing in or uploading a photo.
 
-2. Start the app
+## From a photo to a saved look
 
-   ```bash
-   npx expo start
-   ```
+| Smart import | Style Me | Virtual try-on |
+| :---: | :---: | :---: |
+| [![Garment labels on a wardrobe photo](https://aurel-portfolio-theta.vercel.app/assets/scan.webp)](https://aurel-portfolio-theta.vercel.app/assets/boards/02.webp) | [![Occasion and mood choices for outfit suggestions](https://aurel-portfolio-theta.vercel.app/assets/styleme.webp)](https://aurel-portfolio-theta.vercel.app/assets/boards/04.webp) | [![Preview of a jacket with a cream dress](https://aurel-portfolio-theta.vercel.app/assets/result.webp)](https://aurel-portfolio-theta.vercel.app/assets/boards/03.webp) |
+| Add pieces manually or extract them from a photo. | Pick an occasion and mood to get outfits from your closet. | Preview selected pieces, revisit past looks and bookmark favorites. |
 
-In the output, you'll find options to open the app in a
+*Select a design preview to open its full board.*
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## How the app works
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+- **Closet imports** — The backend identifies pieces and returns bounds for the front and side views. The phone crops the images and saves each pair with an import ID. See [the import client](src/closet-api.ts) and [crop calculations](src/crop.ts).
+- **Outfit selection** — For a curated try-on, the app keeps the selected item IDs together. The worker uses those pieces in order, so you can trace a result back to the clothes in the closet. See [selection logic](src/style-me/looks.ts) and [wardrobe filtering](src/wardrobe/products.ts).
+- **Interrupted sessions** — The worker saves each generated look before queuing the next one. A failed session can resume at the first missing result. See [the mobile session hook](src/try-on/use-try-on.ts) and [the job handler](backend/closet.ts).
 
-## Get a fresh project
+## Run locally
 
-When you're ready, run:
+Use **Node.js 24** and **npm**. For a visual tour without backend setup, open the [live case study](https://aurel-portfolio-theta.vercel.app/).
 
-```bash
-npm run reset-project
+### 1. Install the locked dependencies
+
+```sh
+git clone https://github.com/kashifraza01/aurel-mobile-app.git
+cd aurel-mobile-app
+npm ci
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+### 2. Configure the mobile client
 
-### Other setup steps
+Create `.env.local` in the project root. Fill in these four values from the same CloudHike environment.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```dotenv
+EXPO_PUBLIC_AUTH_URL=
+EXPO_PUBLIC_AUTH_PUBLISHABLE_KEY=
+EXPO_PUBLIC_API_URL=
+EXPO_PUBLIC_CLOSET_URL=
+```
 
-## Learn more
+The first two values connect the client to CloudHike Auth. The API URL points to the profile function, and the closet URL points to the import, styling and try-on function. Keep database credentials, storage secrets and AI provider keys on the server.
 
-To learn more about developing your project with Expo, look at the following resources:
+For a new backend, follow the [backend setup guide](backend/README.md). It covers the SQL migrations, private image storage, provider configuration and job worker.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+### 3. Start the app
 
-## Join the community
+```sh
+npx @expo/agent-cli start --go --lan
+```
 
-Join our community of developers creating universal apps.
+Open Expo Go on a physical Android phone connected to the same network and scan the QR code. Use email sign-in for Expo Go. Native Google sign-in requires an installed build registered for the `aurel` URL scheme.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Code map
+
+| Area | Implementation |
+| --- | --- |
+| Navigation and screens | [Expo Router](src/app/), [onboarding](src/onboarding.tsx) and [profile settings](src/profile/settings.tsx) |
+| Interface | [Design system](src/design-system.tsx), NativeWind and [system, light and dark themes](src/appearance.tsx) |
+| Accounts | [Session handling](src/auth.ts) and [profile API](backend/index.ts) |
+| Wardrobe | [Rack, shelves and selections](src/wardrobe/), [Style Me](src/style-me/) and [virtual try-on](src/try-on/) |
+| Services | [CloudHike functions and migrations](backend/), PostgreSQL, Drizzle ORM, S3-compatible storage, Gemini and Cloudflare Workers AI |
+
+## Checks
+
+Run these commands from the repository root after starting Metro once to generate the Expo type declarations.
+
+```sh
+node --test tests/*.test.mjs
+npx @expo/agent-cli typecheck
+npx @expo/agent-cli lint
+```
+
+The [local tests](tests/) cover request retries, outfit actions, wardrobe filtering and pinch-to-zoom geometry. The [integration checks](backend/README.md) use separate test accounts and can consume AI provider quota.
+
+---
+
+**Kryzora Solutions** · [Portfolio](https://aurel-portfolio-theta.vercel.app/) · [Contact](mailto:kryzorasolutions@gmail.com) · [MIT license](LICENSE)
