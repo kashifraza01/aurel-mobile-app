@@ -14,3 +14,6 @@ jobs:
         with:
           node-version: 24
       - run: node --test tests/*.test.mjs
+      - run: npm ci --ignore-scripts --no-audit
+      - run: node --test checks/*.test.mjs
+      - run: npm audit --audit-level=high
