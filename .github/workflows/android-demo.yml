@@ -1,0 +1,81 @@
+name: Android demo
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/android-demo.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/*.test.mjs
+      - name: Configure isolated email-only demo
+        run: |
+          node <<'JS'
+          const fs = require('node:fs');
+          const config = require('./app.json');
+          config.expo.android.package += '.krdemo';
+          config.expo.name = 'AUREL Demo';
+          config.expo.scheme = 'aurelkrdemo';
+          fs.writeFileSync('app.json', JSON.stringify(config));
+          const file = 'src/account.tsx';
+          const original = fs.readFileSync(file, 'utf8');
+          const demo = original.replace('!reset && !isRunningInExpoGo()', 'false')
+            .replace('!reset && isRunningInExpoGo()', '!reset')
+            .replace(/Use email in Expo Go[\s\S]*?AUREL app\./, 'Demo build. Use a separate test email and sample photos only.');
+          if (demo === original || demo.includes('!isRunningInExpoGo()')) throw Error('Review sign-in UI');
+          fs.writeFileSync(file, demo);
+          const env = require('./eas.json').build.apk.env;
+          for (const key of ['AUTH_URL','API_URL','CLOSET_URL','AUTH_PUBLISHABLE_KEY']) {
+            const name = 'EXPO_PUBLIC_' + key;
+            if (!env[name] || /[\r\n]/.test(env[name])) throw Error(name);
+            fs.appendFileSync(process.env.GITHUB_ENV, name + '=' + env[name] + '\n');
+          }
+          JS
+      - run: npx expo prebuild --platform android --no-install
+      - working-directory: android
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --max-workers=2 --no-daemon
+      - name: Verify the separate demo package
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk AUREL-demo.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
+          "$tools" dump badging AUREL-demo.apk > package-info.txt
+          head -1 package-info.txt | grep -F ".krdemo'"
+          sha256sum AUREL-demo.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-demo
+          path: |
+            AUREL-demo.apk
+            SHA256SUMS
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-demo
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "android-demo-$GITHUB_RUN_NUMBER" AUREL-demo.apk SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "AUREL Android demo $GITHUB_RUN_NUMBER" --notes "Isolated Android demo with a temporary debug key. Use fictional data only. ARM64. Email sign-in only. This preview connects to online services. Use a separate test account and synthetic images. No Google sign-in. Keep existing installs and local data intact. Separate demo builds may use different keys."
