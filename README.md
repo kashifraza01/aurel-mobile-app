@@ -1,3 +1,5 @@
+![AUREL · Digital wardrobe](.github/project-cover.jpg)
+
 # AUREL · AI Wardrobe & Virtual Try-On
 
 AUREL helps you build an outfit from clothes you already own. Import a wardrobe photo, choose an occasion and a mood, then preview a look on your own photo.
