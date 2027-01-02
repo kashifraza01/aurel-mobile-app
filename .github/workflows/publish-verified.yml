@@ -1,0 +1,35 @@
+name: Publish verified Android artifact
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Android build run ID
+        required: true
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-verified.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run_id || '53322739782' }}
+    steps:
+      - name: Confirm source and verify archived APK
+        run: |
+          set -euo pipefail
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$RUN" > run.json
+          jq -e '.head_branch == "main" and .event == "push" and .path == ".github/workflows/android-demo.yml" and .head_repository.full_name == .repository.full_name' run.json
+          source=$(jq -r .head_sha run.json)
+          gh api "repos/$GH_REPO/compare/$source...$GITHUB_SHA" > diff.json
+          jq -e '(.status == "ahead" or .status == "identical") and (.files | length < 300) and all(.files[]; (.filename | startswith(".github/") or startswith("checks/")) and (.status != "renamed"))' diff.json
+          gh run download "$RUN" -n verified-demo
+          grep -Ex '[a-f0-9]{64}  AUREL-demo\.apk' SHA256SUMS | sha256sum -c -
+          number=$(jq -r .run_number run.json)
+          gh release create "android-demo-$number" AUREL-demo.apk SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "AUREL Android demo $number" --notes "ARM64 Android demo built from $source. Only CI and checks changed after packaging. Temporary debug signing and separate app ID. Email sign-in only. Use a separate test account and synthetic images. This build connects to online services."
